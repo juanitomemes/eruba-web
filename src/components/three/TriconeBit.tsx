@@ -7,15 +7,18 @@ import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { getDrillingMotion } from "@/lib/drillingMotion";
 import { getServicesMotion } from "@/lib/servicesMotion";
+import { getAquiferMotion } from "@/lib/aquiferMotion";
 
 interface TriconeBitProps {
   progressRef: RefObject<number>;
   servicesProgressRef?: RefObject<number>;
+  aquiferProgressRef?: RefObject<number>;
 }
 
 export default function TriconeBit({
   progressRef,
   servicesProgressRef,
+  aquiferProgressRef,
 }: TriconeBitProps) {
   const { scene } = useGLTF("/models/tricone-bit.optimized.glb");
   const groupRef = useRef<THREE.Group>(null);
@@ -66,6 +69,7 @@ export default function TriconeBit({
     const servicesMotion = getServicesMotion(
       servicesProgressRef?.current ?? 0
     );
+    const aquiferMotion = getAquiferMotion(aquiferProgressRef?.current ?? 0);
 
     if (progress < 0.22) {
       ambientAngleRef.current += Math.min(delta, 0.05) * 0.08;
@@ -73,8 +77,9 @@ export default function TriconeBit({
     group.rotation.y =
       ambientAngleRef.current +
       motion.scrollRotation +
-      servicesMotion.bitRotationOffset;
-    group.position.y = motion.bitY;
+      servicesMotion.bitRotationOffset +
+      aquiferMotion.bitRotationOffset;
+    group.position.y = motion.bitY + aquiferMotion.bitOffset;
   });
 
   return (

@@ -5,6 +5,7 @@ import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { getDrillingMotion } from "@/lib/drillingMotion";
+import { getAquiferMotion } from "@/lib/aquiferMotion";
 import {
   makeCutawayGeometry,
   makeIllustrativeStriations,
@@ -13,12 +14,17 @@ import {
   createGroundTextures,
   GROUND_MATERIAL_CONFIG,
 } from "@/lib/groundMaterials";
+import AquiferFormation from "./AquiferFormation";
 
 interface GroundProps {
   progressRef: RefObject<number>;
+  aquiferProgressRef?: RefObject<number>;
 }
 
-export default function Ground({ progressRef }: GroundProps) {
+export default function Ground({
+  progressRef,
+  aquiferProgressRef,
+}: GroundProps) {
   const groupRef = useRef<THREE.Group>(null);
   const materialRef = useRef<THREE.MeshStandardMaterial>(null);
   const lineMaterialRef = useRef<THREE.LineBasicMaterial>(null);
@@ -40,9 +46,12 @@ export default function Ground({ progressRef }: GroundProps) {
 
   useFrame(() => {
     const motion = getDrillingMotion(progressRef.current);
+    const aquiferMotion = getAquiferMotion(aquiferProgressRef?.current ?? 0);
+
     if (groupRef.current) {
       groupRef.current.visible = motion.groundReveal > 0.001;
-      groupRef.current.position.y = motion.terrainY;
+      groupRef.current.position.y =
+        motion.terrainY + aquiferMotion.terrainOffset;
     }
     if (materialRef.current) {
       materialRef.current.opacity = motion.groundReveal;
@@ -80,6 +89,8 @@ export default function Ground({ progressRef }: GroundProps) {
           depthWrite={false}
         />
       </lineSegments>
+      {/* Mounted inside shared parent group so terrain and aquifer extension translate in exact lockstep */}
+      <AquiferFormation aquiferProgressRef={aquiferProgressRef} />
     </group>
   );
 }

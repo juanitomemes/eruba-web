@@ -58,7 +58,8 @@ El sprint responsive integral deberá validar todos los capítulos (01 a 06) en 
 
 ---
 
-## 5. Actualización de Seguimiento (Sprint 06.1 — El acuífero)
+## 5. Actualización de Seguimiento (Fase 06 — El acuífero, Sprints 06.1 y 06.2)
 
-- El Capítulo 06 (`AquiferChapter.tsx`) fue integrado utilizando un bloque editorial único y ligero (`pb-16 sm:items-center sm:pb-0`) sin tarjetas densas ni overlays adicionales, evitando agravar la deuda responsive existente.
-- La revisión transversal de balance vertical y encuadre móvil de los seis capítulos inmersivos (01 a 06) queda lista para programarse tras completar el cierre visual de la Fase 06 (Sprint 06.2).
+- El Capítulo 06 (`AquiferChapter.tsx`) utiliza un bloque editorial único y ligero (`pb-16 sm:items-center sm:pb-0`) sin tarjetas densas ni overlays intrusivos.
+- En Sprint 06.2, `AquiferVisualOverlay.tsx` (`"Zona acuífera"`) se restringe exclusivamente a desktop (`hidden lg:flex`) y los offsets de cámara del acuífero se reducen al `50%` en `compact` (`useCompactFraming`) para no agravar la deuda responsive móvil.
+- Con los seis capítulos inmersivos (01 Hero a 06 El acuífero) estructuralmente concluidos, la aplicación queda lista para ejecutar el **sprint responsive transversal** sobre la matriz de viewports de la Sección 4.

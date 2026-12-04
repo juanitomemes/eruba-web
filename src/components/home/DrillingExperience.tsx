@@ -18,6 +18,9 @@ import ServicesVisualOverlay, {
   type ServicesVisualOverlayHandle,
 } from "./ServicesVisualOverlay";
 import AquiferChapter from "./AquiferChapter";
+import AquiferVisualOverlay, {
+  type AquiferVisualOverlayHandle,
+} from "./AquiferVisualOverlay";
 import StaticDrillingExperience from "./StaticDrillingExperience";
 import { useExperienceMode } from "@/hooks/useExperienceMode";
 import {
@@ -87,6 +90,8 @@ export default function DrillingExperience() {
   const overlayRef = useRef<EngineeringOverlayHandle>(null);
   const servicesChapterRef = useRef<ServicesChapterHandle>(null);
   const servicesVisualOverlayRef = useRef<ServicesVisualOverlayHandle>(null);
+  const aquiferVisualOverlayRef = useRef<AquiferVisualOverlayHandle>(null);
+  const aquiferAtmosphereRef = useRef<HTMLDivElement>(null);
   const compactCardRefs = useRef<Record<AnnotationId, HTMLDivElement | null>>({
     planning: null,
     analysis: null,
@@ -215,6 +220,19 @@ export default function DrillingExperience() {
         servicesProgress,
         visibility.servicesOpacity
       );
+
+      // Update restrained conceptual aquifer reference indicator & subtle cool backdrop atmosphere
+      aquiferVisualOverlayRef.current?.update(
+        aquiferProgress,
+        visibility.aquiferOpacity
+      );
+      if (aquiferAtmosphereRef.current) {
+        const atmoOpacity =
+          aquiferProgress > 0.28
+            ? Math.min(1, (aquiferProgress - 0.28) / 0.44) * 0.22
+            : 0;
+        aquiferAtmosphereRef.current.style.opacity = atmoOpacity.toFixed(3);
+      }
 
       // Determine active narrative chapter only crossing state boundaries
       const targetChapter = getActiveChapter(globalProgress, profile);
@@ -353,6 +371,7 @@ export default function DrillingExperience() {
               progressRef={progressRef}
               engineeringProgressRef={engineeringProgressRef}
               servicesProgressRef={servicesProgressRef}
+              aquiferProgressRef={aquiferProgressRef}
               projectedCoordsRef={projectedCoordsRef}
               onProjectionUpdate={handleProjectionUpdate}
               isCompact={isCompact}
@@ -363,6 +382,14 @@ export default function DrillingExperience() {
 
         {/* Adaptive visual contrast gradient (vertical on mobile, horizontal on desktop) */}
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black via-black/80 via-35% to-transparent to-70% lg:bg-gradient-to-r lg:from-black lg:via-black/55 lg:to-transparent lg:via-50% lg:to-100%" />
+
+        {/* Subtle cool atmospheric depth accent restricted to Aquifer chapter right-side stage */}
+        <div
+          ref={aquiferAtmosphereRef}
+          aria-hidden="true"
+          style={{ opacity: 0 }}
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_75%_68%,rgba(48,75,85,0.65),transparent_58%)]"
+        />
 
         <div ref={heroRef} className="absolute inset-0 z-20">
           <Hero />
@@ -427,9 +454,15 @@ export default function DrillingExperience() {
 
         <div
           ref={aquiferRef}
-          className="pointer-events-none invisible absolute inset-0 z-10 flex items-end pb-16 sm:items-center sm:pb-0"
+          className="pointer-events-none invisible absolute inset-0 z-10"
         >
-          <AquiferChapter />
+          {/* Discrete conceptual formation marker (desktop only, aria-hidden) */}
+          <AquiferVisualOverlay ref={aquiferVisualOverlayRef} />
+
+          {/* Main final narrative block */}
+          <div className="flex h-full w-full items-end pb-16 sm:items-center sm:pb-0">
+            <AquiferChapter />
+          </div>
         </div>
       </div>
     </section>

@@ -15,6 +15,7 @@ interface DrillingSceneProps {
   progressRef: RefObject<number>;
   engineeringProgressRef?: RefObject<number>;
   servicesProgressRef?: RefObject<number>;
+  aquiferProgressRef?: RefObject<number>;
   projectedCoordsRef?: MutableRefObject<ProjectedAnnotationsMap>;
   onProjectionUpdate?: () => void;
   isCompact?: boolean;
@@ -62,6 +63,7 @@ export default function DrillingScene({
   progressRef,
   engineeringProgressRef,
   servicesProgressRef,
+  aquiferProgressRef,
   projectedCoordsRef,
   onProjectionUpdate,
   isCompact = false,
@@ -104,11 +106,13 @@ export default function DrillingScene({
           <SceneLighting
             progressRef={progressRef}
             servicesProgressRef={servicesProgressRef}
+            aquiferProgressRef={aquiferProgressRef}
             isCompact={isCompact}
           />
           <SceneCamera
             progressRef={progressRef}
             servicesProgressRef={servicesProgressRef}
+            aquiferProgressRef={aquiferProgressRef}
             isCompact={isCompact}
           />
           {engineeringProgressRef && projectedCoordsRef && (
@@ -119,10 +123,14 @@ export default function DrillingScene({
             />
           )}
           <Suspense fallback={null}>
-            <Ground progressRef={progressRef} />
+            <Ground
+              progressRef={progressRef}
+              aquiferProgressRef={aquiferProgressRef}
+            />
             <TriconeBit
               progressRef={progressRef}
               servicesProgressRef={servicesProgressRef}
+              aquiferProgressRef={aquiferProgressRef}
             />
             {/* Local HDRI reflection environment */}
             <Environment files="/environments/studio.hdr" />

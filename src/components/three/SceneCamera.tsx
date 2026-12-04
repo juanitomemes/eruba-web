@@ -6,10 +6,12 @@ import { useRef } from "react";
 import * as THREE from "three";
 import { getDrillingMotion } from "@/lib/drillingMotion";
 import { getServicesMotion } from "@/lib/servicesMotion";
+import { getAquiferMotion } from "@/lib/aquiferMotion";
 
 interface SceneCameraProps {
   progressRef: RefObject<number>;
   servicesProgressRef?: RefObject<number>;
+  aquiferProgressRef?: RefObject<number>;
   isCompact?: boolean;
 }
 
@@ -19,11 +21,13 @@ interface SceneCameraProps {
  * - Compact / Mobile Portrait: Frames 3D model in upper visual field so bottom text doesn't overlap.
  * - Compact Landscape: Adapts vertical scale so model remains visible without clipping in short viewports.
  * - Services Stage: Applies bounded, profile-scaled offsets over the frozen subsurface endpoint.
+ * - Aquifer Stage: Extends from the final Services pose to reveal the lower conceptual mineral formation.
  * - Architecture: Encapsulates all mutable vectors inside component-owned refs.
  */
 export default function SceneCamera({
   progressRef,
   servicesProgressRef,
+  aquiferProgressRef,
   isCompact = false,
 }: SceneCameraProps) {
   const { camera, size } = useThree();
@@ -100,11 +104,11 @@ export default function SceneCamera({
       blend
     );
 
-    // Apply conservative, profile-scaled service framing offsets strictly during Chapter 05
+    // Apply conservative, profile-scaled service framing offsets strictly during Chapter 05 & held in Chapter 06
+    const motionScale = useCompactFraming ? 0.5 : 1.0;
     const servicesProgress = servicesProgressRef?.current ?? 0;
     if (servicesProgress > 0.06) {
       const servicesMotion = getServicesMotion(servicesProgress);
-      const motionScale = useCompactFraming ? 0.5 : 1.0;
 
       currentPosition.current.x +=
         servicesMotion.cameraPositionOffset.x * motionScale;
@@ -119,6 +123,26 @@ export default function SceneCamera({
         servicesMotion.cameraFocusOffset.y * motionScale;
       currentFocus.current.z +=
         servicesMotion.cameraFocusOffset.z * motionScale;
+    }
+
+    // Apply conservative, profile-scaled aquifer offsets on top of the final Services pose
+    const aquiferProgress = aquiferProgressRef?.current ?? 0;
+    if (aquiferProgress > 0.1) {
+      const aquiferMotion = getAquiferMotion(aquiferProgress);
+
+      currentPosition.current.x +=
+        aquiferMotion.cameraPositionOffset.x * motionScale;
+      currentPosition.current.y +=
+        aquiferMotion.cameraPositionOffset.y * motionScale;
+      currentPosition.current.z +=
+        aquiferMotion.cameraPositionOffset.z * motionScale;
+
+      currentFocus.current.x +=
+        aquiferMotion.cameraFocusOffset.x * motionScale;
+      currentFocus.current.y +=
+        aquiferMotion.cameraFocusOffset.y * motionScale;
+      currentFocus.current.z +=
+        aquiferMotion.cameraFocusOffset.z * motionScale;
     }
 
     camera.position.copy(currentPosition.current);
