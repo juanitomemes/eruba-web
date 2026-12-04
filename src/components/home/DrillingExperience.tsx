@@ -14,6 +14,9 @@ import EngineeringOverlay, {
 import ServicesChapter, {
   type ServicesChapterHandle,
 } from "./ServicesChapter";
+import ServicesVisualOverlay, {
+  type ServicesVisualOverlayHandle,
+} from "./ServicesVisualOverlay";
 import StaticDrillingExperience from "./StaticDrillingExperience";
 import { useExperienceMode } from "@/hooks/useExperienceMode";
 import {
@@ -42,7 +45,7 @@ const DrillingScene = dynamic(
 
 gsap.registerPlugin(ScrollTrigger);
 
-const emptySubscribe = () => () => {};
+const emptySubscribe = () => () => { };
 const getClientMountedSnapshot = () => true;
 const getServerMountedSnapshot = () => false;
 
@@ -79,6 +82,7 @@ export default function DrillingExperience() {
   );
   const overlayRef = useRef<EngineeringOverlayHandle>(null);
   const servicesChapterRef = useRef<ServicesChapterHandle>(null);
+  const servicesVisualOverlayRef = useRef<ServicesVisualOverlayHandle>(null);
   const compactCardRefs = useRef<Record<AnnotationId, HTMLDivElement | null>>({
     planning: null,
     analysis: null,
@@ -191,8 +195,12 @@ export default function DrillingExperience() {
         visibility.engineeringOpacity
       );
 
-      // Update sequential services presentation
+      // Update sequential services presentation and synchronized decorative visual overlay
       servicesChapterRef.current?.update(servicesProgress);
+      servicesVisualOverlayRef.current?.update(
+        servicesProgress,
+        visibility.servicesOpacity
+      );
 
       // Determine active narrative chapter only crossing state boundaries
       const targetChapter = getActiveChapter(globalProgress, profile);
@@ -320,6 +328,7 @@ export default function DrillingExperience() {
             <DrillingScene
               progressRef={progressRef}
               engineeringProgressRef={engineeringProgressRef}
+              servicesProgressRef={servicesProgressRef}
               projectedCoordsRef={projectedCoordsRef}
               onProjectionUpdate={handleProjectionUpdate}
               isCompact={isCompact}
@@ -381,9 +390,15 @@ export default function DrillingExperience() {
 
         <div
           ref={servicesRef}
-          className="pointer-events-none invisible absolute inset-0 z-10 flex items-end pb-14 sm:items-center sm:pb-0"
+          className="pointer-events-none invisible absolute inset-0 z-10"
         >
-          <ServicesChapter ref={servicesChapterRef} />
+          {/* Decorative technical SVG overlay synchronized with active service */}
+          <ServicesVisualOverlay ref={servicesVisualOverlayRef} />
+
+          {/* Main narrative and sequential service card container */}
+          <div className="flex h-full w-full items-end pb-14 sm:items-center sm:pb-0">
+            <ServicesChapter ref={servicesChapterRef} />
+          </div>
         </div>
       </div>
     </section>

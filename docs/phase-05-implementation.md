@@ -107,6 +107,42 @@ Fuente única de verdad: `DRILLING_CONTENT.services` en `src/lib/drillingContent
 - La deuda técnica responsive de capítulos previos (Hero, Subsuelo, Ingeniería) está documentada en `docs/responsive-backlog.md` y diferida a un sprint responsive integral posterior al Capítulo 06.
 - En `ServicesChapter.tsx`, las cinco tarjetas comparten una única celda CSS Grid (`col-start-1 row-start-1`) para mostrar únicamente un servicio activo a la vez y evitar apilamiento simultáneo de cinco tarjetas en móvil.
 
-### Puntos de Extensión para Sprint 05.2:
-- **Integración Visual con Escena 3D:** Conectar `servicesProgressRef` y `getActiveServiceId(servicesProgress)` para modular encuadres sutiles, iluminación o indicadores visuales sobrios asociados a cada servicio sin introducir nuevos modelos 3D ni Canvas adicionales.
+### Puntos de Extensión Ejecutados en Sprint 05.2 y Continuidad a Fase 06:
+- **Sprint 05.2 (Completado):** Se integró `servicesProgressRef` en la escena 3D y se incorporó coreografía determinista y overlay gráfico SVG técnico sincronizado por servicio (ver Sección 8).
 - **Preparación para Capítulo 06 (El acuífero):** Al extender el timeline en Fase 06, el rango actual `[0, 1]` pasará a ser el dominio previo remapeado de cinco capítulos, agregando `servicesExit` de manera simétrica a `engineeringExit`.
+
+---
+
+## 8. Integración Visual y Coreografía de Servicios (Sprint 05.2)
+
+Para diferenciar visualmente las cinco líneas de servicio sin rediseñar la composición ni agregar nuevos activos 3D, el Sprint 05.2 desacopla las transformaciones visuales de Servicios en `src/lib/servicesMotion.ts` y un overlay vectorial decorativo en `src/components/home/ServicesVisualOverlay.tsx`.
+
+### 8.1. Arquitectura de Movimiento de Servicios (`src/lib/servicesMotion.ts`)
+- **Dominio de entrada:** Progreso local de servicios $s \in [0, 1]$ (`servicesProgressRef`).
+- **Invariante en frontera Ingeniería $\to$ Servicios:** Para $s \le 0.06$, todos los offsets de cámara y rotación son estrictamente `0`, los modificadores de iluminación son `1.0` (identidad) y las opacidades del overlay son `0`. Esto garantiza continuidad total durante la salida de Ingeniería (`0.00–0.06`).
+- **Interpolación de poses ($C^1$):** Se encadenan interpolaciones `smoothStep` centradas alrededor de las fronteras de `SERVICES_TIMELINE_RANGES` usando `SERVICE_TRANSITION_WINDOW = 0.035` (`[0.06, 0.16]`, `[0.325, 0.395]`, `[0.485, 0.555]`, `[0.645, 0.715]`, `[0.805, 0.875]`), sin traslape entre rampas y 100% reversibles.
+- **Inmutabilidad y caché:** `getServicesMotion(s)` devuelve un objeto congelado (`Object.freeze`) en caché compartida por `SceneCamera`, `SceneLighting`, `TriconeBit` y `ServicesVisualOverlay`.
+
+### 8.2. Estados Visuales por Servicio
+
+| Servicio | Encuadre de Cámara (Offset Desktop) | Rotación Adicional Barrena | Modificadores de Iluminación | Gráfico Decorativo SVG (`aria-hidden`) |
+|---|---|---|---|---|
+| **01. Perforación** | Acercamiento moderado (`z: -0.78`, `x: -0.18`) enfatizando el elemento metálico | $+1.25\pi$ rad suave (`0.12–0.36`) | Énfasis en `key` (`1.12`) y `spot` (`1.18`) | Anillo axial de referencia rotacional y eje vertical |
+| **02. Mantenimiento** | Encuadre estable de inspección (`y: +0.14`, `z: +0.18`) | $+0.15\pi$ rad de asentamiento (`0.36–0.52`) | Iluminación uniforme (`ambient: 1.08`, `fill: 1.12`) | Marco vertical de inspección con retícula central |
+| **03. Consultoría e ingeniería** | Composición de lámina técnica más abierta (`x: +0.24`, `z: +0.55`) | Estable (`+0.0`) | Realce de relieve rasante (`grazing: 1.12`) | Ejes ortogonales, guías diagonales y origen de referencia |
+| **04. Entrenamientos en perforación** | Encuadre didáctico oblicuo (`x: -0.28`, `z: -0.35`) | $+0.45\pi$ rad demostrativo (`0.68–0.84`) | Claridad equilibrada (`key: 1.08`, `fill: 1.10`) | Tres líneas guía ilustrativas sin etiquetas no validadas |
+| **05. Entrenamientos en seguridad** | Encuadre sobrio de cierre (`z: +0.25`, `y: +0.05`) | $+0.15\pi$ rad hasta $2\pi$ exacto (`0.84–0.94`) | Tono sobrio (`key: 0.96`, `spot: 0.94`) | Escudo geométrico de perímetro de prevención |
+
+### 8.3. Integración en Escena 3D (Canvas Persistente Único)
+- **`SceneCamera.tsx`:** Aplica los offsets de posición y enfoque sobre el encuadre legado congelado (`p_legacy = 1.0`), escalados al `100%` en `desktop` y al `50%` en `compact` (`useCompactFraming`) para preservar estabilidad visual y prevenir recortes.
+- **`TriconeBit.tsx`:** Suma `servicesMotion.bitRotationOffset` a `ambientAngleRef.current + motion.scrollRotation`. La curva es estrictamente monótona no decreciente sin reinicios de ángulo ni acumulación dependiente de `delta`.
+- **`SceneLighting.tsx`:** Multiplica las intensidades de las luces existentes por `servicesMotion.lightingModifiers` sin añadir nuevas fuentes de luz, sin modificar shadow maps ni HDRI.
+
+### 8.4. Overlay Decorativo SVG (`ServicesVisualOverlay.tsx`)
+- Ubicación en espacio de pantalla (*screen-space*): banda visual derecha (`left-[50%] right-8`) en desktop para no invadir la columna editorial izquierda; zona visual superior (`h-[34vh]`, opacidad reducida) en portrait compacto; oculto automáticamente en pantallas de baja altura (`max-height: 520px`) para no agravar la deuda responsive.
+- `aria-hidden="true"`, `pointer-events-none`, cero controles falsos, cero animaciones infinitas y cero información exclusiva fuera del HTML semántico.
+
+### 8.5. Limitaciones Técnicas, Responsive y Estado Final para Fase 06
+- **Representación conceptual:** Los gráficos y encuadres son estrictamente editoriales y conceptuales; no representan sensores, tasas reales de perforación, procedimientos de rehabilitación ni certificaciones.
+- **Calibración visual pendiente:** Los offsets conservadores iniciales y la ubicación del overlay requieren validación visual en navegador real (desktop y móvil).
+- **Endpoint estable para Capítulo 06 (El acuífero):** En el intervalo $s \in [0.94, 1.00]$, la cámara permanece fija en `safety_training`, la rotación adicional se estaciona en exactamente $2\pi$ (rotación total acumulada $8\pi$ sobre la fase legada) y el servicio `05` permanece visible, ofreciendo un punto de partida continuo y determinista para descender hacia el Acuífero en Fase 06.

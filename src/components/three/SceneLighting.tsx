@@ -5,9 +5,11 @@ import { useFrame } from "@react-three/fiber";
 import { useRef } from "react";
 import * as THREE from "three";
 import { getDrillingMotion } from "@/lib/drillingMotion";
+import { getServicesMotion } from "@/lib/servicesMotion";
 
 interface SceneLightingProps {
   progressRef: RefObject<number>;
+  servicesProgressRef?: RefObject<number>;
   isCompact?: boolean;
 }
 
@@ -16,9 +18,11 @@ interface SceneLightingProps {
  * - Hero Stage: Preserves the approved corporate metallic reflection profile.
  * - Subsurface Stage: Shifts gradually to directional, grazing illumination that accentuates
  *   the mineral relief and cavity depth while eliminating flat, washed-out shadows.
+ * - Services Stage: Applies restrained intensity modifiers to subtly emphasize each service state.
  */
 export default function SceneLighting({
   progressRef,
+  servicesProgressRef,
   isCompact = false,
 }: SceneLightingProps) {
   const ambientRef = useRef<THREE.AmbientLight>(null);
@@ -30,30 +34,38 @@ export default function SceneLighting({
   useFrame(() => {
     const motion = getDrillingMotion(progressRef.current);
     const blend = motion.lightingBlend;
+    const { lightingModifiers } = getServicesMotion(
+      servicesProgressRef?.current ?? 0
+    );
 
     // Ambient light: 0.8 (Hero) -> 0.46 (Subsurface)
     if (ambientRef.current) {
-      ambientRef.current.intensity = THREE.MathUtils.lerp(0.8, 0.46, blend);
+      ambientRef.current.intensity =
+        THREE.MathUtils.lerp(0.8, 0.46, blend) * lightingModifiers.ambient;
     }
 
     // Key directional light: 5.0 (Hero) -> 4.2 (Subsurface)
     if (keyLightRef.current) {
-      keyLightRef.current.intensity = THREE.MathUtils.lerp(5.0, 4.2, blend);
+      keyLightRef.current.intensity =
+        THREE.MathUtils.lerp(5.0, 4.2, blend) * lightingModifiers.key;
     }
 
     // Fill directional light: 1.7 (Hero) -> 1.35 (Subsurface)
     if (fillLightRef.current) {
-      fillLightRef.current.intensity = THREE.MathUtils.lerp(1.7, 1.35, blend);
+      fillLightRef.current.intensity =
+        THREE.MathUtils.lerp(1.7, 1.35, blend) * lightingModifiers.fill;
     }
 
     // Main Spot light: 8.0 (Hero) -> 5.5 (Subsurface)
     if (spotLightRef.current) {
-      spotLightRef.current.intensity = THREE.MathUtils.lerp(8.0, 5.5, blend);
+      spotLightRef.current.intensity =
+        THREE.MathUtils.lerp(8.0, 5.5, blend) * lightingModifiers.spot;
     }
 
     // Raking / Grazing directional light: 0.0 (Hero) -> 2.4 (Subsurface)
     if (grazingLightRef.current) {
-      grazingLightRef.current.intensity = THREE.MathUtils.lerp(0.0, 2.4, blend);
+      grazingLightRef.current.intensity =
+        THREE.MathUtils.lerp(0.0, 2.4, blend) * lightingModifiers.grazing;
     }
   });
 

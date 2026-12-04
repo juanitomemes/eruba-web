@@ -14,6 +14,7 @@ import type { ProjectedAnnotationsMap } from "@/lib/engineeringAnnotations";
 interface DrillingSceneProps {
   progressRef: RefObject<number>;
   engineeringProgressRef?: RefObject<number>;
+  servicesProgressRef?: RefObject<number>;
   projectedCoordsRef?: MutableRefObject<ProjectedAnnotationsMap>;
   onProjectionUpdate?: () => void;
   isCompact?: boolean;
@@ -60,6 +61,7 @@ function WebGLContextWatcher({
 export default function DrillingScene({
   progressRef,
   engineeringProgressRef,
+  servicesProgressRef,
   projectedCoordsRef,
   onProjectionUpdate,
   isCompact = false,
@@ -99,8 +101,16 @@ export default function DrillingScene({
           shadows
         >
           <WebGLContextWatcher onWebGLError={onWebGLError} />
-          <SceneLighting progressRef={progressRef} isCompact={isCompact} />
-          <SceneCamera progressRef={progressRef} isCompact={isCompact} />
+          <SceneLighting
+            progressRef={progressRef}
+            servicesProgressRef={servicesProgressRef}
+            isCompact={isCompact}
+          />
+          <SceneCamera
+            progressRef={progressRef}
+            servicesProgressRef={servicesProgressRef}
+            isCompact={isCompact}
+          />
           {engineeringProgressRef && projectedCoordsRef && (
             <SceneAnnotationBridge
               engineeringProgressRef={engineeringProgressRef}
@@ -110,7 +120,10 @@ export default function DrillingScene({
           )}
           <Suspense fallback={null}>
             <Ground progressRef={progressRef} />
-            <TriconeBit progressRef={progressRef} />
+            <TriconeBit
+              progressRef={progressRef}
+              servicesProgressRef={servicesProgressRef}
+            />
             {/* Local HDRI reflection environment */}
             <Environment files="/environments/studio.hdr" />
           </Suspense>

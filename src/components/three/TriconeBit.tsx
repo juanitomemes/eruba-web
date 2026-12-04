@@ -6,12 +6,17 @@ import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { getDrillingMotion } from "@/lib/drillingMotion";
+import { getServicesMotion } from "@/lib/servicesMotion";
 
 interface TriconeBitProps {
   progressRef: RefObject<number>;
+  servicesProgressRef?: RefObject<number>;
 }
 
-export default function TriconeBit({ progressRef }: TriconeBitProps) {
+export default function TriconeBit({
+  progressRef,
+  servicesProgressRef,
+}: TriconeBitProps) {
   const { scene } = useGLTF("/models/tricone-bit.optimized.glb");
   const groupRef = useRef<THREE.Group>(null);
   const ambientAngleRef = useRef(0);
@@ -58,11 +63,17 @@ export default function TriconeBit({ progressRef }: TriconeBitProps) {
 
     const progress = progressRef.current;
     const motion = getDrillingMotion(progress);
+    const servicesMotion = getServicesMotion(
+      servicesProgressRef?.current ?? 0
+    );
 
     if (progress < 0.22) {
       ambientAngleRef.current += Math.min(delta, 0.05) * 0.08;
     }
-    group.rotation.y = ambientAngleRef.current + motion.scrollRotation;
+    group.rotation.y =
+      ambientAngleRef.current +
+      motion.scrollRotation +
+      servicesMotion.bitRotationOffset;
     group.position.y = motion.bitY;
   });
 

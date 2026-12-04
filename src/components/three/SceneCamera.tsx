@@ -5,9 +5,11 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { useRef } from "react";
 import * as THREE from "three";
 import { getDrillingMotion } from "@/lib/drillingMotion";
+import { getServicesMotion } from "@/lib/servicesMotion";
 
 interface SceneCameraProps {
   progressRef: RefObject<number>;
+  servicesProgressRef?: RefObject<number>;
   isCompact?: boolean;
 }
 
@@ -16,10 +18,12 @@ interface SceneCameraProps {
  * - Desktop: Exact approved camera positions ([4, 2.2, 6] Hero, [3.35, 0.55, 9] Section).
  * - Compact / Mobile Portrait: Frames 3D model in upper visual field so bottom text doesn't overlap.
  * - Compact Landscape: Adapts vertical scale so model remains visible without clipping in short viewports.
+ * - Services Stage: Applies bounded, profile-scaled offsets over the frozen subsurface endpoint.
  * - Architecture: Encapsulates all mutable vectors inside component-owned refs.
  */
 export default function SceneCamera({
   progressRef,
+  servicesProgressRef,
   isCompact = false,
 }: SceneCameraProps) {
   const { camera, size } = useThree();
@@ -95,6 +99,27 @@ export default function SceneCamera({
       sectionFocus.current,
       blend
     );
+
+    // Apply conservative, profile-scaled service framing offsets strictly during Chapter 05
+    const servicesProgress = servicesProgressRef?.current ?? 0;
+    if (servicesProgress > 0.06) {
+      const servicesMotion = getServicesMotion(servicesProgress);
+      const motionScale = useCompactFraming ? 0.5 : 1.0;
+
+      currentPosition.current.x +=
+        servicesMotion.cameraPositionOffset.x * motionScale;
+      currentPosition.current.y +=
+        servicesMotion.cameraPositionOffset.y * motionScale;
+      currentPosition.current.z +=
+        servicesMotion.cameraPositionOffset.z * motionScale;
+
+      currentFocus.current.x +=
+        servicesMotion.cameraFocusOffset.x * motionScale;
+      currentFocus.current.y +=
+        servicesMotion.cameraFocusOffset.y * motionScale;
+      currentFocus.current.z +=
+        servicesMotion.cameraFocusOffset.z * motionScale;
+    }
 
     camera.position.copy(currentPosition.current);
     camera.lookAt(currentFocus.current);
