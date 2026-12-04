@@ -4,39 +4,61 @@
  */
 
 export interface EditorialPillar {
-  id: string;
-  title: string;
-  description: string;
+  readonly id: string;
+  readonly title: string;
+  readonly description: string;
+}
+
+export type ServiceId =
+  | "drilling"
+  | "maintenance"
+  | "consulting"
+  | "drilling_training"
+  | "safety_training";
+
+export interface EditorialService {
+  readonly id: ServiceId;
+  readonly priority: number;
+  readonly number: string;
+  readonly title: string;
+  readonly description: string;
 }
 
 export interface DrillingEditorialContent {
-  hero: {
-    eyebrow: string;
-    title: string;
-    titleHighlight: string;
-    body: string;
-    ctaPrimary: string;
-    ctaSecondary: string;
-    scrollHint: string;
+  readonly hero: {
+    readonly eyebrow: string;
+    readonly title: string;
+    readonly titleHighlight: string;
+    readonly body: string;
+    readonly ctaPrimary: string;
+    readonly ctaSecondary: string;
+    readonly scrollHint: string;
   };
-  intro: {
-    eyebrow: string;
-    headline: string;
-    conclusion: string;
-    body: string;
+  readonly intro: {
+    readonly eyebrow: string;
+    readonly headline: string;
+    readonly conclusion: string;
+    readonly body: string;
   };
-  subsurface: {
-    eyebrow: string;
-    headline: string;
-    body: string;
-    technicalDisclaimer: string;
+  readonly subsurface: {
+    readonly eyebrow: string;
+    readonly headline: string;
+    readonly body: string;
+    readonly technicalDisclaimer: string;
   };
-  engineering: {
-    id: string;
-    eyebrow: string;
-    headline: string;
-    body: string;
-    pillars: readonly EditorialPillar[];
+  readonly engineering: {
+    readonly id: string;
+    readonly eyebrow: string;
+    readonly headline: string;
+    readonly body: string;
+    readonly pillars: readonly EditorialPillar[];
+  };
+  readonly services: {
+    readonly id: string;
+    readonly eyebrow: string;
+    readonly headline: string;
+    readonly body: string;
+    readonly items: readonly EditorialService[];
   };
 }
 
@@ -88,6 +110,52 @@ export const DRILLING_CONTENT: DrillingEditorialContent = {
         id: "supervision",
         title: "Supervisión",
         description: "Seguimiento técnico de la ejecución.",
+      },
+    ],
+  },
+  services: {
+    id: "services",
+    eyebrow: "05 / Nuestros servicios",
+    headline: "Ingeniería aplicada a cada etapa del proyecto.",
+    body: "Servicios especializados en perforación, mantenimiento, consultoría y entrenamiento para proyectos de pozos de agua.",
+    items: [
+      {
+        id: "drilling",
+        priority: 1,
+        number: "01",
+        title: "Perforación",
+        description: "Ingeniería aplicada al desarrollo de pozos de agua.",
+      },
+      {
+        id: "maintenance",
+        priority: 2,
+        number: "02",
+        title: "Mantenimiento",
+        description: "Atención especializada a pozos de agua existentes.",
+      },
+      {
+        id: "consulting",
+        priority: 3,
+        number: "03",
+        title: "Consultoría e ingeniería",
+        description:
+          "Análisis y acompañamiento técnico para la toma de decisiones.",
+      },
+      {
+        id: "drilling_training",
+        priority: 4,
+        number: "04",
+        title: "Entrenamientos en perforación",
+        description:
+          "Desarrollo de competencias técnicas en operaciones de perforación.",
+      },
+      {
+        id: "safety_training",
+        priority: 5,
+        number: "05",
+        title: "Entrenamientos en seguridad",
+        description:
+          "Fortalecimiento de la cultura de seguridad operacional.",
       },
     ],
   },

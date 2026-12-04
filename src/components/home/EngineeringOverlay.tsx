@@ -18,7 +18,8 @@ import {
 export interface EngineeringOverlayHandle {
   update: (
     engineeringProgress: number,
-    projectedCoords: ProjectedAnnotationsMap
+    projectedCoords: ProjectedAnnotationsMap,
+    chapterOpacity?: number
   ) => void;
 }
 
@@ -70,13 +71,48 @@ const EngineeringOverlay = forwardRef<
     supervision: null,
   });
 
+  const isHiddenRef = useRef(true);
+
   useImperativeHandle(
     ref,
     () => ({
       update(
         engineeringProgress: number,
-        projectedCoords: ProjectedAnnotationsMap
+        projectedCoords: ProjectedAnnotationsMap,
+        chapterOpacity = 1
       ) {
+        const isChapterVisible = chapterOpacity > 0.005;
+
+        if (!isChapterVisible) {
+          if (isHiddenRef.current) return;
+          isHiddenRef.current = true;
+
+          for (const annotation of ENGINEERING_ANNOTATIONS) {
+            const id = annotation.id;
+            const desktopCard = desktopCardRefs.current[id];
+            const lineEl = svgLineRefs.current[id];
+            const dotEl = svgDotRefs.current[id];
+            const ringEl = svgRingRefs.current[id];
+            const compactCard = compactCardRefs?.current?.[id];
+
+            if (desktopCard) {
+              desktopCard.style.opacity = "0";
+              desktopCard.style.visibility = "hidden";
+              desktopCard.style.pointerEvents = "none";
+            }
+            if (lineEl) lineEl.style.opacity = "0";
+            if (dotEl) dotEl.style.opacity = "0";
+            if (ringEl) ringEl.style.opacity = "0";
+            if (compactCard) {
+              compactCard.style.opacity = "0";
+              compactCard.style.visibility = "hidden";
+            }
+          }
+          return;
+        }
+
+        isHiddenRef.current = false;
+
         const viewportW =
           typeof window !== "undefined" ? window.innerWidth : 1280;
         const viewportH =
@@ -107,7 +143,7 @@ const EngineeringOverlay = forwardRef<
               desktopCard.style.transform = `translate3d(${layout.cardX}px, ${layout.cardY}px, 0)`;
               desktopCard.style.visibility = "visible";
               desktopCard.style.pointerEvents =
-                opacity > 0.5 ? "auto" : "none";
+                opacity > 0.5 && chapterOpacity > 0.5 ? "auto" : "none";
             } else {
               desktopCard.style.opacity = "0";
               desktopCard.style.visibility = "hidden";

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import dynamic from "next/dynamic";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
@@ -11,6 +11,9 @@ import EngineeringChapter from "./EngineeringChapter";
 import EngineeringOverlay, {
   type EngineeringOverlayHandle,
 } from "./EngineeringOverlay";
+import ServicesChapter, {
+  type ServicesChapterHandle,
+} from "./ServicesChapter";
 import StaticDrillingExperience from "./StaticDrillingExperience";
 import { useExperienceMode } from "@/hooks/useExperienceMode";
 import {
@@ -18,6 +21,7 @@ import {
   getActiveChapter,
   getLegacyProgress,
   getEngineeringProgress,
+  getServicesProgress,
   getChapterVisibility,
 } from "@/lib/drillingTimeline";
 import {
@@ -38,6 +42,10 @@ const DrillingScene = dynamic(
 
 gsap.registerPlugin(ScrollTrigger);
 
+const emptySubscribe = () => () => {};
+const getClientMountedSnapshot = () => true;
+const getServerMountedSnapshot = () => false;
+
 export default function DrillingExperience() {
   const {
     profile,
@@ -48,21 +56,29 @@ export default function DrillingExperience() {
     triggerFallback,
   } = useExperienceMode();
 
-  const [hasMounted, setHasMounted] = useState(false);
+  const hasMounted = useSyncExternalStore(
+    emptySubscribe,
+    getClientMountedSnapshot,
+    getServerMountedSnapshot
+  );
   const sectionRef = useRef<HTMLElement>(null);
   const heroRef = useRef<HTMLDivElement>(null);
   const introRef = useRef<HTMLDivElement>(null);
   const conclusionRef = useRef<HTMLParagraphElement>(null);
   const subsurfaceRef = useRef<HTMLDivElement>(null);
   const engineeringRef = useRef<HTMLDivElement>(null);
+  const servicesRef = useRef<HTMLDivElement>(null);
 
   // Motion and timeline progress refs
   const progressRef = useRef(0);
   const engineeringProgressRef = useRef(0);
+  const engineeringOpacityRef = useRef(0);
+  const servicesProgressRef = useRef(0);
   const projectedCoordsRef = useRef<ProjectedAnnotationsMap>(
     createDefaultProjectedMap()
   );
   const overlayRef = useRef<EngineeringOverlayHandle>(null);
+  const servicesChapterRef = useRef<ServicesChapterHandle>(null);
   const compactCardRefs = useRef<Record<AnnotationId, HTMLDivElement | null>>({
     planning: null,
     analysis: null,
@@ -70,10 +86,6 @@ export default function DrillingExperience() {
     supervision: null,
   });
   const activeChapterRef = useRef<ChapterId>("hero");
-
-  useEffect(() => {
-    setHasMounted(true);
-  }, []);
 
   useEffect(() => {
     // If user prefers reduced motion or WebGL is unavailable, static mode handles the layout
@@ -85,13 +97,15 @@ export default function DrillingExperience() {
     const conclusion = conclusionRef.current;
     const subsurface = subsurfaceRef.current;
     const engineering = engineeringRef.current;
+    const services = servicesRef.current;
     if (
       !section ||
       !hero ||
       !intro ||
       !conclusion ||
       !subsurface ||
-      !engineering
+      !engineering ||
+      !services
     )
       return;
 
@@ -114,6 +128,7 @@ export default function DrillingExperience() {
       applyState(intro, chapter === "intro");
       applyState(subsurface, chapter === "subsurface");
       applyState(engineering, chapter === "engineering");
+      applyState(services, chapter === "services");
     };
 
     // Reconcile accessibility state when focus moves out of an inactive chapter
@@ -132,58 +147,114 @@ export default function DrillingExperience() {
     const introFocusOut = handleFocusOut("intro", intro);
     const subsurfaceFocusOut = handleFocusOut("subsurface", subsurface);
     const engineeringFocusOut = handleFocusOut("engineering", engineering);
+    const servicesFocusOut = handleFocusOut("services", services);
 
     hero.addEventListener("focusout", heroFocusOut);
     intro.addEventListener("focusout", introFocusOut);
     subsurface.addEventListener("focusout", subsurfaceFocusOut);
     engineering.addEventListener("focusout", engineeringFocusOut);
+    services.addEventListener("focusout", servicesFocusOut);
+
+    const lastVisibility = {
+      hero: -1,
+      intro: -1,
+      conclusion: -1,
+      subsurface: -1,
+      engineering: -1,
+      services: -1,
+    };
 
     const update = (globalProgress: number) => {
-      // 3D scene receives remapped legacy progress [0, 1] clamped at 1.0 when entering chapter 04
-      const legacyProgress = getLegacyProgress(globalProgress);
+      // 3D scene receives remapped legacy progress [0, 1] clamped at 1.0 during chapters 04 & 05
+      const legacyProgress = getLegacyProgress(globalProgress, profile);
       progressRef.current = legacyProgress;
 
-      // Chapter 04 local engineering progress [0, 1]
-      const engineeringProgress = getEngineeringProgress(globalProgress);
+      // Chapter 04 local engineering progress [0, 1] (clamped at 1.0 during chapter 05)
+      const engineeringProgress = getEngineeringProgress(
+        globalProgress,
+        profile
+      );
       engineeringProgressRef.current = engineeringProgress;
 
-      // Update technical annotations overlay without React state overhead
-      overlayRef.current?.update(
-        engineeringProgress,
-        projectedCoordsRef.current
-      );
+      // Chapter 05 local services progress [0, 1]
+      const servicesProgress = getServicesProgress(globalProgress, profile);
+      servicesProgressRef.current = servicesProgress;
 
       // Centralized narrative visibility computation
-      const visibility = getChapterVisibility(globalProgress);
+      const visibility = getChapterVisibility(globalProgress, profile);
+      engineeringOpacityRef.current = visibility.engineeringOpacity;
+
+      // Update technical annotations overlay (parent chapter visibility governs exit cleanup)
+      overlayRef.current?.update(
+        engineeringProgress,
+        projectedCoordsRef.current,
+        visibility.engineeringOpacity
+      );
+
+      // Update sequential services presentation
+      servicesChapterRef.current?.update(servicesProgress);
 
       // Determine active narrative chapter only crossing state boundaries
-      const targetChapter = getActiveChapter(globalProgress);
+      const targetChapter = getActiveChapter(globalProgress, profile);
       if (targetChapter !== activeChapterRef.current) {
         activeChapterRef.current = targetChapter;
         setChapterAccessibility(targetChapter);
       }
 
-      gsap.set(hero, {
-        autoAlpha: visibility.heroOpacity,
-        y: -22 * (1 - visibility.heroOpacity),
-        pointerEvents: visibility.heroOpacity > 0.5 ? "auto" : "none",
-      });
-      gsap.set(intro, {
-        autoAlpha: visibility.introOpacity,
-        y: 25 * (1 - visibility.introOpacity),
-      });
-      gsap.set(conclusion, {
-        autoAlpha: visibility.conclusionOpacity,
-        y: 16 * (1 - visibility.conclusionOpacity),
-      });
-      gsap.set(subsurface, {
-        autoAlpha: visibility.subsurfaceOpacity,
-        y: 25 * (1 - visibility.subsurfaceOpacity),
-      });
-      gsap.set(engineering, {
-        autoAlpha: visibility.engineeringOpacity,
-        y: 25 * (1 - visibility.engineeringOpacity),
-      });
+      if (Math.abs(visibility.heroOpacity - lastVisibility.hero) > 0.001) {
+        lastVisibility.hero = visibility.heroOpacity;
+        gsap.set(hero, {
+          autoAlpha: visibility.heroOpacity,
+          y: -22 * (1 - visibility.heroOpacity),
+          pointerEvents: visibility.heroOpacity > 0.5 ? "auto" : "none",
+        });
+      }
+      if (Math.abs(visibility.introOpacity - lastVisibility.intro) > 0.001) {
+        lastVisibility.intro = visibility.introOpacity;
+        gsap.set(intro, {
+          autoAlpha: visibility.introOpacity,
+          y: 25 * (1 - visibility.introOpacity),
+        });
+      }
+      if (
+        Math.abs(visibility.conclusionOpacity - lastVisibility.conclusion) >
+        0.001
+      ) {
+        lastVisibility.conclusion = visibility.conclusionOpacity;
+        gsap.set(conclusion, {
+          autoAlpha: visibility.conclusionOpacity,
+          y: 16 * (1 - visibility.conclusionOpacity),
+        });
+      }
+      if (
+        Math.abs(visibility.subsurfaceOpacity - lastVisibility.subsurface) >
+        0.001
+      ) {
+        lastVisibility.subsurface = visibility.subsurfaceOpacity;
+        gsap.set(subsurface, {
+          autoAlpha: visibility.subsurfaceOpacity,
+          y: 25 * (1 - visibility.subsurfaceOpacity),
+        });
+      }
+      if (
+        Math.abs(visibility.engineeringOpacity - lastVisibility.engineering) >
+        0.001
+      ) {
+        lastVisibility.engineering = visibility.engineeringOpacity;
+        gsap.set(engineering, {
+          autoAlpha: visibility.engineeringOpacity,
+          y: 25 * (1 - visibility.engineeringOpacity),
+        });
+      }
+      if (
+        Math.abs(visibility.servicesOpacity - lastVisibility.services) > 0.001
+      ) {
+        lastVisibility.services = visibility.servicesOpacity;
+        gsap.set(services, {
+          autoAlpha: visibility.servicesOpacity,
+          y: 25 * (1 - visibility.servicesOpacity),
+        });
+      }
     };
 
     const trigger = ScrollTrigger.create({
@@ -197,7 +268,7 @@ export default function DrillingExperience() {
 
     // Synchronize initial chapter accessibility directly from actual trigger progress
     const initialProgress = trigger.progress;
-    const initialChapter = getActiveChapter(initialProgress);
+    const initialChapter = getActiveChapter(initialProgress, profile);
     activeChapterRef.current = initialChapter;
     setChapterAccessibility(initialChapter);
 
@@ -209,6 +280,7 @@ export default function DrillingExperience() {
       intro.removeEventListener("focusout", introFocusOut);
       subsurface.removeEventListener("focusout", subsurfaceFocusOut);
       engineering.removeEventListener("focusout", engineeringFocusOut);
+      services.removeEventListener("focusout", servicesFocusOut);
     };
   }, [isStatic, profile]);
 
@@ -220,7 +292,8 @@ export default function DrillingExperience() {
   const handleProjectionUpdate = () => {
     overlayRef.current?.update(
       engineeringProgressRef.current,
-      projectedCoordsRef.current
+      projectedCoordsRef.current,
+      engineeringOpacityRef.current
     );
   };
 
@@ -304,6 +377,13 @@ export default function DrillingExperience() {
             isCompact={isCompact}
             compactCardRefs={compactCardRefs}
           />
+        </div>
+
+        <div
+          ref={servicesRef}
+          className="pointer-events-none invisible absolute inset-0 z-10 flex items-end pb-14 sm:items-center sm:pb-0"
+        >
+          <ServicesChapter ref={servicesChapterRef} />
         </div>
       </div>
     </section>

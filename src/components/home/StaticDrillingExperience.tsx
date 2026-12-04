@@ -20,7 +20,7 @@ export default function StaticDrillingExperience({
   autoFocusHeading = false,
 }: StaticDrillingExperienceProps) {
   const headingRef = useRef<HTMLHeadingElement>(null);
-  const { hero, intro, subsurface, engineering } = DRILLING_CONTENT;
+  const { hero, intro, subsurface, engineering, services } = DRILLING_CONTENT;
 
   useEffect(() => {
     if (autoFocusHeading) {
@@ -184,6 +184,62 @@ export default function StaticDrillingExperience({
                   </div>
                 ))}
               </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Chapter 05: Nuestros servicios */}
+        <section
+          id="servicios"
+          aria-labelledby="services-heading"
+          className="border-t border-neutral-800/80 px-6 py-24 lg:px-10"
+        >
+          <div className="mx-auto w-full max-w-7xl">
+            <div className="max-w-3xl">
+              <p className="mb-4 text-xs font-semibold uppercase tracking-[0.28em] text-neutral-400 md:text-sm">
+                {services.eyebrow}
+              </p>
+              <div className="mb-6 h-[2px] w-12 bg-red-600" />
+
+              <h2
+                id="services-heading"
+                className="text-3xl font-black leading-tight text-white sm:text-4xl md:text-5xl"
+              >
+                {services.headline}
+              </h2>
+
+              <p className="mt-6 text-base leading-relaxed text-neutral-300 md:text-lg">
+                {services.body}
+              </p>
+
+              {/* Five service lines in priority order */}
+              <ol
+                aria-label="Líneas de servicio de Eru-BA"
+                className="mt-12 grid grid-cols-1 gap-6 sm:grid-cols-2"
+              >
+                {services.items.map((service) => (
+                  <li
+                    key={service.id}
+                    className="rounded-lg border border-neutral-800 bg-neutral-900/50 p-6 transition-colors hover:border-neutral-700"
+                  >
+                    <div className="mb-3 flex items-center gap-3">
+                      <span className="font-mono text-xs font-bold text-red-500">
+                        {service.number}
+                      </span>
+                      <span
+                        className="h-px w-5 bg-red-600/70"
+                        aria-hidden="true"
+                      />
+                    </div>
+                    <h3 className="text-lg font-bold text-white">
+                      {service.title}
+                    </h3>
+                    <p className="mt-2 text-sm leading-relaxed text-neutral-400">
+                      {service.description}
+                    </p>
+                  </li>
+                ))}
+              </ol>
             </div>
           </div>
         </section>
