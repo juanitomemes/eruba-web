@@ -10,6 +10,7 @@ import SceneCamera from "./SceneCamera";
 import SceneErrorBoundary from "./SceneErrorBoundary";
 import SceneAnnotationBridge from "./SceneAnnotationBridge";
 import type { ProjectedAnnotationsMap } from "@/lib/engineeringAnnotations";
+import type { LayoutProfile } from "@/lib/experienceLayout";
 
 interface DrillingSceneProps {
   progressRef: RefObject<number>;
@@ -18,6 +19,7 @@ interface DrillingSceneProps {
   aquiferProgressRef?: RefObject<number>;
   projectedCoordsRef?: MutableRefObject<ProjectedAnnotationsMap>;
   onProjectionUpdate?: () => void;
+  layoutProfile?: LayoutProfile;
   isCompact?: boolean;
   onWebGLError?: (error: Error) => void;
 }
@@ -66,6 +68,7 @@ export default function DrillingScene({
   aquiferProgressRef,
   projectedCoordsRef,
   onProjectionUpdate,
+  layoutProfile = "desktop_wide",
   isCompact = false,
   onWebGLError,
 }: DrillingSceneProps) {
@@ -113,6 +116,7 @@ export default function DrillingScene({
             progressRef={progressRef}
             servicesProgressRef={servicesProgressRef}
             aquiferProgressRef={aquiferProgressRef}
+            layoutProfile={layoutProfile}
             isCompact={isCompact}
           />
           {engineeringProgressRef && projectedCoordsRef && (

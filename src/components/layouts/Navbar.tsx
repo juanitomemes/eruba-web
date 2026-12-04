@@ -3,8 +3,8 @@ import Link from "next/link";
 
 export default function Navbar() {
     return (
-        <header className="absolute left-0 top-0 z-50 w-full">
-            <div className="mx-auto flex h-24 max-w-7xl items-center justify-between px-6 lg:px-10">
+        <header className="absolute left-0 top-0 z-50 w-full pt-[env(safe-area-inset-top)]">
+            <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-5 sm:px-6 lg:h-24 lg:px-10">
                 <Link
                     href="/"
                     aria-label="Eru-BA - Inicio"

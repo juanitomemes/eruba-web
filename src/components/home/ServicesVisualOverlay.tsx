@@ -9,21 +9,26 @@ export interface ServicesVisualOverlayHandle {
   update: (servicesProgress: number, chapterOpacity?: number) => void;
 }
 
+interface ServicesVisualOverlayProps {
+  enabled?: boolean;
+  isDesktopLayout?: boolean;
+}
+
 /**
  * Restrained industrial-technical decorative SVG overlay for Chapter 05 (Servicios).
  *
- * Design & Integrity Policy:
- * - Screen-space decorative graphics positioned in the right-hand 3D scene zone on desktop,
- *   and lightly framed in the upper visual area on tall compact portrait viewports (hidden
- *   on short landscape screens to prevent crowding or overlap).
- * - Strictly decorative (`aria-hidden="true"`, `pointer-events-none`); carries zero exclusive
- *   information — all editorial meaning lives in ServicesChapter and StaticDrillingExperience.
- * - Zero fake metrics, zero telemetry numbers, zero unvalidated part labels, zero certifications,
- *   and zero infinite animations.
- * - Direct imperative DOM updates via ref to avoid React re-renders per scroll frame.
+ * Mounted inside ImmersiveViewport's sceneRegion so it never enters the editorial region:
+ * - Desktop: positioned in the right-hand scene zone (`left-[50%] right-8`).
+ * - Compact Portrait: centered cleanly inside the dedicated upper scene region.
+ * - Compact Landscape / Disabled: unmounted (`enabled = false`) to keep tight height clean.
  */
-const ServicesVisualOverlay = forwardRef<ServicesVisualOverlayHandle>(
-  function ServicesVisualOverlay(_props, ref) {
+const ServicesVisualOverlay = forwardRef<
+  ServicesVisualOverlayHandle,
+  ServicesVisualOverlayProps
+>(function ServicesVisualOverlay(
+  { enabled = true, isDesktopLayout = true },
+  ref
+) {
     const groupRefs = useRef<Record<ServiceId, SVGGElement | null>>({
       drilling: null,
       maintenance: null,
@@ -46,6 +51,7 @@ const ServicesVisualOverlay = forwardRef<ServicesVisualOverlayHandle>(
       ref,
       () => ({
         update(servicesProgress: number, chapterOpacity = 1) {
+          if (!enabled) return;
           const isChapterVisible = chapterOpacity > 0.005;
 
           if (!isChapterVisible) {
@@ -68,7 +74,7 @@ const ServicesVisualOverlay = forwardRef<ServicesVisualOverlayHandle>(
             getServicesMotion(servicesProgress);
 
           for (const id of SERVICE_IDS) {
-            const opacity = serviceOverlayOpacities[id];
+            const opacity = serviceOverlayOpacities[id] * chapterOpacity;
             const prevOpacity = lastOpacitiesRef.current[id];
 
             if (Math.abs(opacity - prevOpacity) > 0.002) {
@@ -87,19 +93,31 @@ const ServicesVisualOverlay = forwardRef<ServicesVisualOverlayHandle>(
           }
         },
       }),
-      []
+      [enabled]
     );
+
+    if (!enabled) {
+      return null;
+    }
 
     return (
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-14 flex h-[34vh] items-center justify-center overflow-hidden opacity-65 [@media(max-height:520px)]:hidden lg:inset-y-0 lg:left-[50%] lg:right-8 lg:top-0 lg:h-full lg:opacity-90"
+        className={
+          isDesktopLayout
+            ? "pointer-events-none absolute inset-y-0 left-[50%] right-8 flex items-center justify-center overflow-hidden opacity-90"
+            : "pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden pt-12 pb-2 opacity-65"
+        }
       >
         <svg
           viewBox="0 0 420 420"
           fill="none"
           aria-hidden="true"
-          className="h-full max-h-[260px] w-auto max-w-[260px] lg:max-h-[440px] lg:max-w-[440px]"
+          className={
+            isDesktopLayout
+              ? "h-full max-h-[440px] w-auto max-w-[440px]"
+              : "h-full max-h-[210px] w-auto max-w-[210px]"
+          }
         >
           {/* 01. Perforación: Subtle axial rotation reference ring & vertical axis */}
           <g

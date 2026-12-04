@@ -7,27 +7,35 @@ import * as THREE from "three";
 import { getDrillingMotion } from "@/lib/drillingMotion";
 import { getServicesMotion } from "@/lib/servicesMotion";
 import { getAquiferMotion } from "@/lib/aquiferMotion";
+import {
+  LAYOUT_PROFILE_CONFIGS,
+  type LayoutProfile,
+} from "@/lib/experienceLayout";
 
 interface SceneCameraProps {
   progressRef: RefObject<number>;
   servicesProgressRef?: RefObject<number>;
   aquiferProgressRef?: RefObject<number>;
+  layoutProfile?: LayoutProfile;
   isCompact?: boolean;
 }
 
 /**
  * Camera controller for the Drilling Experience:
- * - Desktop: Exact approved camera positions ([4, 2.2, 6] Hero, [3.35, 0.55, 9] Section).
- * - Compact / Mobile Portrait: Frames 3D model in upper visual field so bottom text doesn't overlap.
- * - Compact Landscape: Adapts vertical scale so model remains visible without clipping in short viewports.
- * - Services Stage: Applies bounded, profile-scaled offsets over the frozen subsurface endpoint.
- * - Aquifer Stage: Extends from the final Services pose to reveal the lower conceptual mineral formation.
- * - Architecture: Encapsulates all mutable vectors inside component-owned refs.
+ * - Desktop (`desktop_wide`, `desktop_constrained`): Preserves the exact approved desktop
+ *   trajectory ([4, 2.2, 6] Hero, [3.35, 0.55, 9] Section) with left-hand text space.
+ * - Compact Portrait (`compact_portrait`): Adapts directly to the dedicated upper scene
+ *   region's real R3F aspect ratio (`size.width / size.height`), centering the bit and
+ *   cutaway cleanly inside the dedicated visual stage without editorial overlap.
+ * - Compact Landscape (`compact_landscape`): Centers the bit and cutaway inside the
+ *   dedicated right-hand visual region based on actual Canvas aspect ratio.
+ * - Zero heap allocations and zero React state updates per frame.
  */
 export default function SceneCamera({
   progressRef,
   servicesProgressRef,
   aquiferProgressRef,
+  layoutProfile,
   isCompact = false,
 }: SceneCameraProps) {
   const { camera, size } = useThree();
@@ -46,10 +54,11 @@ export default function SceneCamera({
     const subsurface = motion.subsurface;
 
     const aspect = size.width / Math.max(1, size.height);
-    const isPortrait = aspect < 1.0;
-    const useCompactFraming = isCompact || isPortrait;
+    const resolvedProfile: LayoutProfile =
+      layoutProfile ?? (isCompact ? "compact_portrait" : "desktop_wide");
+    const layoutCfg = LAYOUT_PROFILE_CONFIGS[resolvedProfile];
 
-    if (!useCompactFraming) {
+    if (layoutCfg.isDesktopLayout) {
       // Desktop: Exact approved framing preserving left-hand text space and right-hand 3D stage
       heroPosition.current.set(4, 2.2, 6);
       heroFocus.current.set(0, 0, 0);
@@ -60,37 +69,32 @@ export default function SceneCamera({
         9 + 0.15 * subsurface
       );
       sectionFocus.current.set(0.65, -0.76 - 0.16 * subsurface, -0.4);
-    } else if (isPortrait) {
-      // Compact/Mobile Portrait: Narrow vertical viewports
-      // Place the 3D object in the upper half of the screen
-      const zoomFactor = Math.min(1.45, Math.max(1.0, 0.92 / aspect));
+    } else if (resolvedProfile === "compact_portrait") {
+      // Dedicated upper scene box: center on BOREHOLE_X (2.6) using actual Canvas aspect ratio
+      const aspectCompensation = Math.min(1.42, Math.max(1.0, 1.38 / aspect));
 
-      heroPosition.current.set(2.6, 2.1, 6.8 * zoomFactor);
-      heroFocus.current.set(2.0, 0.25, 0);
+      heroPosition.current.set(2.6, 0.7, 6.4 * aspectCompensation);
+      heroFocus.current.set(2.6, -0.05, 0);
 
       sectionPosition.current.set(
         2.6,
-        0.65 - 0.14 * subsurface,
-        8.8 * zoomFactor + 0.15 * subsurface
+        0.38 - 0.12 * subsurface,
+        8.6 * aspectCompensation + 0.15 * subsurface
       );
-      sectionFocus.current.set(1.9, -0.65 - 0.18 * subsurface, -0.4);
+      sectionFocus.current.set(2.6, -0.68 - 0.16 * subsurface, -0.35);
     } else {
-      // Compact Landscape (e.g. mobile rotated 844x390, small landscape tablets)
-      // Height is constrained; pull back slightly and frame cleanly without clipping
-      const heightFactor = Math.min(
-        1.35,
-        Math.max(1.0, 520 / Math.max(size.height, 300))
-      );
+      // Dedicated right-hand scene region in compact_landscape: center on BOREHOLE_X (2.6)
+      const aspectCompensation = Math.min(1.45, Math.max(1.0, 1.45 / aspect));
 
-      heroPosition.current.set(3.8, 1.8, 6.5 * heightFactor);
-      heroFocus.current.set(1.2, 0.1, 0);
+      heroPosition.current.set(2.6, 0.6, 6.2 * aspectCompensation);
+      heroFocus.current.set(2.6, -0.05, 0);
 
       sectionPosition.current.set(
-        3.1,
-        0.5 - 0.1 * subsurface,
-        8.5 * heightFactor + 0.15 * subsurface
+        2.6,
+        0.35 - 0.1 * subsurface,
+        8.4 * aspectCompensation + 0.15 * subsurface
       );
-      sectionFocus.current.set(1.0, -0.7 - 0.15 * subsurface, -0.4);
+      sectionFocus.current.set(2.6, -0.65 - 0.15 * subsurface, -0.35);
     }
 
     currentPosition.current.lerpVectors(
@@ -104,10 +108,11 @@ export default function SceneCamera({
       blend
     );
 
-    // Apply conservative, profile-scaled service framing offsets strictly during Chapter 05 & held in Chapter 06
-    const motionScale = useCompactFraming ? 0.5 : 1.0;
+    const motionScale = layoutCfg.cameraMotionScale;
+
+    // Conservative, profile-scaled Services framing offsets (held in Chapter 06)
     const servicesProgress = servicesProgressRef?.current ?? 0;
-    if (servicesProgress > 0.06) {
+    if (servicesProgress > 0.06 && motionScale > 0) {
       const servicesMotion = getServicesMotion(servicesProgress);
 
       currentPosition.current.x +=
@@ -125,9 +130,9 @@ export default function SceneCamera({
         servicesMotion.cameraFocusOffset.z * motionScale;
     }
 
-    // Apply conservative, profile-scaled aquifer offsets on top of the final Services pose
+    // Conservative, profile-scaled Aquifer framing offsets over final Services pose
     const aquiferProgress = aquiferProgressRef?.current ?? 0;
-    if (aquiferProgress > 0.1) {
+    if (aquiferProgress > 0.1 && motionScale > 0) {
       const aquiferMotion = getAquiferMotion(aquiferProgress);
 
       currentPosition.current.x +=

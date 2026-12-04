@@ -2,9 +2,9 @@
 
 import {
   forwardRef,
+  useEffect,
   useImperativeHandle,
   useRef,
-  type RefObject,
 } from "react";
 import {
   ENGINEERING_ANNOTATIONS,
@@ -24,25 +24,26 @@ export interface EngineeringOverlayHandle {
 }
 
 interface EngineeringOverlayProps {
-  isCompact?: boolean;
-  compactCardRefs?: RefObject<Record<AnnotationId, HTMLDivElement | null>>;
+  /** Only render desktop floating callouts and SVG connectors on desktop layout profiles */
+  enabled: boolean;
 }
 
 /**
- * Technical annotations overlay for Chapter 04 (Ingeniería aplicada).
+ * Technical annotations overlay for Chapter 04 (Ingeniería aplicada) on desktop profiles.
  *
- * Responsibilities:
- * - Desktop: Renders discrete SVG connector lines and anchor dots connected to
- *   clamped, collision-free, floating callout cards in safe visual zones.
- * - Mobile / Compact: Drives progressive reveal opacity and subtle transform
- *   on the unified cards inside EngineeringChapter via compactCardRefs.
- * - Direct DOM manipulation via imperative handle guarantees 60+ FPS without React state churn.
+ * Coordinate Origin Alignment:
+ * - Mounted inside ImmersiveViewport's sceneRegion so its SVG and floating HTML cards
+ *   share the exact local coordinate origin with the Three.js Canvas and SceneAnnotationBridge.
+ * - Uses ResizeObserver (never per-frame layout reads) to track actual sceneRegion bounds.
+ * - Unmounted when `enabled` is false (compact/mobile), avoiding duplicate accessible cards.
  */
 const EngineeringOverlay = forwardRef<
   EngineeringOverlayHandle,
   EngineeringOverlayProps
->(function EngineeringOverlay({ compactCardRefs }, ref) {
-  // Desktop DOM refs for imperative updates
+>(function EngineeringOverlay({ enabled }, ref) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const regionSizeRef = useRef({ width: 1280, height: 720 });
+
   const desktopCardRefs = useRef<Record<AnnotationId, HTMLDivElement | null>>({
     planning: null,
     analysis: null,
@@ -73,6 +74,28 @@ const EngineeringOverlay = forwardRef<
 
   const isHiddenRef = useRef(true);
 
+  useEffect(() => {
+    if (!enabled) return;
+    const container = containerRef.current;
+    if (!container) return;
+
+    const updateBounds = () => {
+      regionSizeRef.current.width = container.clientWidth || 1280;
+      regionSizeRef.current.height = container.clientHeight || 720;
+    };
+
+    updateBounds();
+
+    if (typeof ResizeObserver !== "undefined") {
+      const observer = new ResizeObserver(updateBounds);
+      observer.observe(container);
+      return () => observer.disconnect();
+    }
+
+    window.addEventListener("resize", updateBounds, { passive: true });
+    return () => window.removeEventListener("resize", updateBounds);
+  }, [enabled]);
+
   useImperativeHandle(
     ref,
     () => ({
@@ -81,6 +104,8 @@ const EngineeringOverlay = forwardRef<
         projectedCoords: ProjectedAnnotationsMap,
         chapterOpacity = 1
       ) {
+        if (!enabled) return;
+
         const isChapterVisible = chapterOpacity > 0.005;
 
         if (!isChapterVisible) {
@@ -93,7 +118,6 @@ const EngineeringOverlay = forwardRef<
             const lineEl = svgLineRefs.current[id];
             const dotEl = svgDotRefs.current[id];
             const ringEl = svgRingRefs.current[id];
-            const compactCard = compactCardRefs?.current?.[id];
 
             if (desktopCard) {
               desktopCard.style.opacity = "0";
@@ -103,47 +127,38 @@ const EngineeringOverlay = forwardRef<
             if (lineEl) lineEl.style.opacity = "0";
             if (dotEl) dotEl.style.opacity = "0";
             if (ringEl) ringEl.style.opacity = "0";
-            if (compactCard) {
-              compactCard.style.opacity = "0";
-              compactCard.style.visibility = "hidden";
-            }
           }
           return;
         }
 
         isHiddenRef.current = false;
 
-        const viewportW =
-          typeof window !== "undefined" ? window.innerWidth : 1280;
-        const viewportH =
-          typeof window !== "undefined" ? window.innerHeight : 720;
-
-        // Compute deterministic, collision-free, clamped coordinates for desktop
+        const { width, height } = regionSizeRef.current;
         const desktopLayout = computeDesktopAnnotationLayout(
           projectedCoords,
-          viewportW,
-          viewportH
+          width,
+          height
         );
 
         for (const annotation of ENGINEERING_ANNOTATIONS) {
           const id = annotation.id;
           const opacity = getAnnotationOpacity(id, engineeringProgress);
+          const effectiveOpacity = opacity * chapterOpacity;
           const coords = projectedCoords[id];
           const layout = desktopLayout[id];
 
-          // 1. Update desktop elements (floating cards and SVG connectors)
           const desktopCard = desktopCardRefs.current[id];
           const lineEl = svgLineRefs.current[id];
           const dotEl = svgDotRefs.current[id];
           const ringEl = svgRingRefs.current[id];
 
           if (desktopCard) {
-            if (opacity > 0.005) {
-              desktopCard.style.opacity = opacity.toFixed(3);
+            if (effectiveOpacity > 0.005) {
+              desktopCard.style.opacity = effectiveOpacity.toFixed(3);
               desktopCard.style.transform = `translate3d(${layout.cardX}px, ${layout.cardY}px, 0)`;
               desktopCard.style.visibility = "visible";
               desktopCard.style.pointerEvents =
-                opacity > 0.5 && chapterOpacity > 0.5 ? "auto" : "none";
+                effectiveOpacity > 0.5 ? "auto" : "none";
             } else {
               desktopCard.style.opacity = "0";
               desktopCard.style.visibility = "hidden";
@@ -156,54 +171,46 @@ const EngineeringOverlay = forwardRef<
               coords &&
               coords.visible &&
               layout.hasValidConnector &&
-              opacity > 0.005
+              effectiveOpacity > 0.005
             ) {
               const midX = Math.round((coords.x + layout.attachX) / 2);
               const pathData = `M ${coords.x} ${coords.y} L ${midX} ${coords.y} L ${midX} ${layout.attachY} L ${layout.attachX} ${layout.attachY}`;
 
               lineEl.setAttribute("d", pathData);
-              lineEl.style.opacity = (opacity * 0.75).toFixed(3);
+              lineEl.style.opacity = (effectiveOpacity * 0.75).toFixed(3);
 
               dotEl.setAttribute("cx", coords.x.toString());
               dotEl.setAttribute("cy", coords.y.toString());
-              dotEl.style.opacity = opacity.toFixed(3);
+              dotEl.style.opacity = effectiveOpacity.toFixed(3);
 
               ringEl.setAttribute("cx", coords.x.toString());
               ringEl.setAttribute("cy", coords.y.toString());
-              ringEl.style.opacity = (opacity * 0.5).toFixed(3);
+              ringEl.style.opacity = (effectiveOpacity * 0.5).toFixed(3);
             } else {
               lineEl.style.opacity = "0";
               dotEl.style.opacity = "0";
               ringEl.style.opacity = "0";
             }
           }
-
-          // 2. Update compact / mobile unified cards inside EngineeringChapter
-          const compactCard = compactCardRefs?.current?.[id];
-          if (compactCard) {
-            if (opacity > 0.005) {
-              compactCard.style.opacity = opacity.toFixed(3);
-              compactCard.style.transform = `translateY(${((1 - opacity) * 10).toFixed(1)}px)`;
-              compactCard.style.visibility = "visible";
-            } else {
-              compactCard.style.opacity = "0";
-              compactCard.style.visibility = "hidden";
-            }
-          }
         }
       },
     }),
-    [compactCardRefs]
+    [enabled]
   );
+
+  if (!enabled) {
+    return null;
+  }
 
   return (
     <div
+      ref={containerRef}
       className="pointer-events-none absolute inset-0 z-20 overflow-hidden"
       aria-label="Anotaciones técnicas de ingeniería aplicada"
     >
       {/* Decorative SVG for desktop connector lines and anchor markers */}
       <svg
-        className="pointer-events-none absolute inset-0 hidden h-full w-full lg:block"
+        className="pointer-events-none absolute inset-0 h-full w-full"
         aria-hidden="true"
       >
         <defs>
@@ -222,7 +229,6 @@ const EngineeringOverlay = forwardRef<
 
         {ENGINEERING_ANNOTATIONS.map((item) => (
           <g key={`svg-${item.id}`}>
-            {/* Pulsing ring indicator */}
             <circle
               ref={(el) => {
                 svgRingRefs.current[item.id] = el;
@@ -234,7 +240,6 @@ const EngineeringOverlay = forwardRef<
               strokeDasharray="2,2"
               opacity="0"
             />
-            {/* Solid anchor core dot */}
             <circle
               ref={(el) => {
                 svgDotRefs.current[item.id] = el;
@@ -245,7 +250,6 @@ const EngineeringOverlay = forwardRef<
               strokeWidth="1"
               opacity="0"
             />
-            {/* Stepped connector line */}
             <path
               ref={(el) => {
                 svgLineRefs.current[item.id] = el;
@@ -262,11 +266,12 @@ const EngineeringOverlay = forwardRef<
         ))}
       </svg>
 
-      {/* Desktop Callout Cards (positioned absolutely in screen pixels within safe bounds) */}
-      <div className="hidden lg:block">
+      {/* Desktop Callout Cards positioned in sceneRegion local pixels */}
+      <div role="list" aria-label="Pilares de ingeniería aplicada">
         {ENGINEERING_ANNOTATIONS.map((item) => (
           <div
             key={`desktop-${item.id}`}
+            role="listitem"
             ref={(el) => {
               desktopCardRefs.current[item.id] = el;
             }}

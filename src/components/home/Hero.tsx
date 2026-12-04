@@ -1,62 +1,107 @@
-import Navbar from "@/components/layouts/Navbar";
+import ChapterEditorialLayout from "./ChapterEditorialLayout";
+import { DRILLING_CONTENT } from "@/lib/drillingContent";
+import type { LayoutProfile } from "@/lib/experienceLayout";
 
-// The 3D Canvas belongs to DrillingExperience so it persists across scenes.
-export default function Hero() {
+interface HeroProps {
+  layoutProfile?: LayoutProfile;
+}
+
+/**
+ * Chapter 01: Hero
+ * Renders inside the shared ImmersiveViewport editorial region; Navbar is owned by
+ * ImmersiveViewport's headerSlot so Hero text never overlaps the 3D bit on mobile.
+ */
+export default function Hero({ layoutProfile = "desktop_wide" }: HeroProps) {
+  const { hero } = DRILLING_CONTENT;
+  const isLandscapeCompact = layoutProfile === "compact_landscape";
+
   return (
     <section
       aria-labelledby="hero-title"
-      className="pointer-events-none relative min-h-screen text-white"
+      className="relative h-full w-full text-white"
     >
-      <div className="pointer-events-auto">
-        <Navbar />
-      </div>
-
-      <div className="relative mx-auto flex min-h-screen max-w-7xl items-end px-6 pb-20 sm:items-center sm:pb-0 lg:px-10">
-        <div className="pointer-events-auto max-w-2xl pt-24 sm:pt-0">
-          <p className="mb-4 text-xs font-semibold uppercase tracking-[0.28em] text-neutral-400 md:text-sm">
-            Ingeniería que llega más profundo
+      <ChapterEditorialLayout layoutProfile={layoutProfile} wideMeasure>
+        <div className="pointer-events-auto">
+          <p
+            className={
+              isLandscapeCompact
+                ? "mb-2 text-[11px] font-semibold uppercase tracking-[0.24em] text-neutral-400"
+                : "mb-3 text-xs font-semibold uppercase tracking-[0.28em] text-neutral-400 md:mb-4 md:text-sm"
+            }
+          >
+            {hero.eyebrow}
           </p>
-          <div className="mb-6 h-[2px] w-12 bg-red-600" />
+          <div
+            className={
+              isLandscapeCompact
+                ? "mb-3 h-[2px] w-10 bg-red-600"
+                : "mb-4 h-[2px] w-12 bg-red-600 md:mb-6"
+            }
+          />
 
           <h1
             id="hero-title"
-            className="max-w-2xl text-3xl font-black leading-[1.05] tracking-tight sm:text-4xl md:text-5xl lg:text-6xl"
+            className={
+              isLandscapeCompact
+                ? "text-2xl font-black leading-[1.08] tracking-tight"
+                : "text-[26px] font-black leading-[1.06] tracking-tight sm:text-4xl md:text-5xl lg:text-6xl"
+            }
           >
-            Calidad e Ingeniería en{" "}
-            <span className="text-white">
-              Perforación de Pozos de Agua Profundos.
-            </span>
+            {hero.title}{" "}
+            <span className="text-white">{hero.titleHighlight}</span>
           </h1>
 
-          <p className="mt-6 max-w-lg text-base leading-relaxed text-neutral-300 md:text-lg">
-            Experiencia técnica, ingeniería y seguridad aplicadas a proyectos
-            de perforación de pozos de agua en México.
+          <p
+            className={
+              isLandscapeCompact
+                ? "mt-3 max-w-md text-xs leading-relaxed text-neutral-300"
+                : "mt-4 max-w-lg text-sm leading-relaxed text-neutral-300 sm:text-base md:mt-6 md:text-lg"
+            }
+          >
+            {hero.body}
           </p>
 
-          <div className="mt-8 flex flex-col gap-3.5 sm:flex-row sm:items-center">
+          <div
+            className={
+              isLandscapeCompact
+                ? "mt-4 flex flex-row flex-wrap items-center gap-2.5"
+                : "mt-5 flex flex-col gap-2.5 sm:mt-8 sm:flex-row sm:items-center sm:gap-3.5"
+            }
+          >
             <a
               href="#experiencia"
-              className="inline-flex items-center justify-center bg-red-600 px-6 py-3.5 text-sm font-semibold transition hover:bg-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2 focus-visible:ring-offset-neutral-950"
+              className={
+                isLandscapeCompact
+                  ? "inline-flex items-center justify-center bg-red-600 px-4 py-2 text-xs font-semibold transition hover:bg-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2 focus-visible:ring-offset-neutral-950"
+                  : "inline-flex items-center justify-center bg-red-600 px-5 py-3 text-sm font-semibold transition hover:bg-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2 focus-visible:ring-offset-neutral-950 sm:px-6 sm:py-3.5"
+              }
             >
-              Conocer Eru-BA
+              {hero.ctaPrimary}
             </a>
             <a
               href="#contacto"
-              className="inline-flex items-center justify-center border border-white/30 px-6 py-3.5 text-sm font-semibold transition hover:border-white hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-neutral-950"
+              className={
+                isLandscapeCompact
+                  ? "inline-flex items-center justify-center border border-white/30 px-4 py-2 text-xs font-semibold transition hover:border-white hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-neutral-950"
+                  : "inline-flex items-center justify-center border border-white/30 px-5 py-3 text-sm font-semibold transition hover:border-white hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-neutral-950 sm:px-6 sm:py-3.5"
+              }
             >
-              Hablemos de un proyecto
+              {hero.ctaSecondary}
             </a>
           </div>
         </div>
-      </div>
+      </ChapterEditorialLayout>
 
-      <div
-        aria-hidden="true"
-        className="absolute bottom-7 left-1/2 hidden -translate-x-1/2 items-center gap-3 text-xs uppercase tracking-[0.2em] text-neutral-400 md:flex"
-      >
-        <span className="h-8 w-px bg-red-600" />
-        Desliza para iniciar
-      </div>
+      {(layoutProfile === "desktop_wide" ||
+        layoutProfile === "desktop_constrained") && (
+        <div
+          aria-hidden="true"
+          className="absolute bottom-7 left-1/2 hidden -translate-x-1/2 items-center gap-3 text-xs uppercase tracking-[0.2em] text-neutral-400 lg:flex"
+        >
+          <span className="h-8 w-px bg-red-600" />
+          {hero.scrollHint}
+        </div>
+      )}
     </section>
   );
 }

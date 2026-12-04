@@ -5,9 +5,14 @@ import dynamic from "next/dynamic";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 
+import Navbar from "@/components/layouts/Navbar";
+import ImmersiveViewport from "./ImmersiveViewport";
+import ChapterEditorialLayout from "./ChapterEditorialLayout";
 import Hero from "./Hero";
 import SubsurfaceChapter from "./SubsurfaceChapter";
-import EngineeringChapter from "./EngineeringChapter";
+import EngineeringChapter, {
+  type EngineeringChapterHandle,
+} from "./EngineeringChapter";
 import EngineeringOverlay, {
   type EngineeringOverlayHandle,
 } from "./EngineeringOverlay";
@@ -23,6 +28,7 @@ import AquiferVisualOverlay, {
 } from "./AquiferVisualOverlay";
 import StaticDrillingExperience from "./StaticDrillingExperience";
 import { useExperienceMode } from "@/hooks/useExperienceMode";
+import { DRILLING_CONTENT } from "@/lib/drillingContent";
 import {
   ChapterId,
   getActiveChapter,
@@ -34,7 +40,6 @@ import {
 } from "@/lib/drillingTimeline";
 import {
   type ProjectedAnnotationsMap,
-  type AnnotationId,
   createDefaultProjectedMap,
 } from "@/lib/engineeringAnnotations";
 
@@ -50,18 +55,22 @@ const DrillingScene = dynamic(
 
 gsap.registerPlugin(ScrollTrigger);
 
-const emptySubscribe = () => () => { };
+const emptySubscribe = () => () => {};
 const getClientMountedSnapshot = () => true;
 const getServerMountedSnapshot = () => false;
 
 export default function DrillingExperience() {
   const {
     profile,
+    layoutProfile,
+    layoutConfig,
     config,
     isCompact,
     isStatic,
     manualFallback,
     triggerFallback,
+    triggerWebGLFallback,
+    triggerOverflowFallback,
   } = useExperienceMode();
 
   const hasMounted = useSyncExternalStore(
@@ -69,16 +78,22 @@ export default function DrillingExperience() {
     getClientMountedSnapshot,
     getServerMountedSnapshot
   );
+
   const sectionRef = useRef<HTMLElement>(null);
+  const sceneRegionRef = useRef<HTMLDivElement>(null);
+  const editorialRegionRef = useRef<HTMLDivElement>(null);
+
+  const heroHeaderRef = useRef<HTMLDivElement>(null);
   const heroRef = useRef<HTMLDivElement>(null);
   const introRef = useRef<HTMLDivElement>(null);
   const conclusionRef = useRef<HTMLParagraphElement>(null);
   const subsurfaceRef = useRef<HTMLDivElement>(null);
   const engineeringRef = useRef<HTMLDivElement>(null);
+  const engineeringOverlayWrapRef = useRef<HTMLDivElement>(null);
   const servicesRef = useRef<HTMLDivElement>(null);
   const aquiferRef = useRef<HTMLDivElement>(null);
 
-  // Motion and timeline progress refs
+  // Motion and timeline progress refs (zero React re-renders per scroll frame)
   const progressRef = useRef(0);
   const engineeringProgressRef = useRef(0);
   const engineeringOpacityRef = useRef(0);
@@ -87,24 +102,32 @@ export default function DrillingExperience() {
   const projectedCoordsRef = useRef<ProjectedAnnotationsMap>(
     createDefaultProjectedMap()
   );
+
+  const engineeringChapterRef = useRef<EngineeringChapterHandle>(null);
   const overlayRef = useRef<EngineeringOverlayHandle>(null);
   const servicesChapterRef = useRef<ServicesChapterHandle>(null);
   const servicesVisualOverlayRef = useRef<ServicesVisualOverlayHandle>(null);
   const aquiferVisualOverlayRef = useRef<AquiferVisualOverlayHandle>(null);
   const aquiferAtmosphereRef = useRef<HTMLDivElement>(null);
-  const compactCardRefs = useRef<Record<AnnotationId, HTMLDivElement | null>>({
-    planning: null,
-    analysis: null,
-    control: null,
-    supervision: null,
-  });
   const activeChapterRef = useRef<ChapterId>("hero");
 
+  // Keep latest profile/layoutConfig accessible inside single ScrollTrigger without recreating it on resize
+  const profileRef = useRef(profile);
+  const layoutConfigRef = useRef(layoutConfig);
+  const triggerRef = useRef<ScrollTrigger | null>(null);
+  const updateFnRef = useRef<((globalProgress: number) => void) | null>(null);
+
   useEffect(() => {
-    // If user prefers reduced motion or WebGL is unavailable, static mode handles the layout
+    profileRef.current = profile;
+    layoutConfigRef.current = layoutConfig;
+  }, [profile, layoutConfig]);
+
+  // Main single ScrollTrigger lifecycle (mounts once while immersive)
+  useEffect(() => {
     if (isStatic) return;
 
     const section = sectionRef.current;
+    const heroHeader = heroHeaderRef.current;
     const hero = heroRef.current;
     const intro = introRef.current;
     const conclusion = conclusionRef.current;
@@ -114,6 +137,7 @@ export default function DrillingExperience() {
     const aquifer = aquiferRef.current;
     if (
       !section ||
+      !heroHeader ||
       !hero ||
       !intro ||
       !conclusion ||
@@ -139,15 +163,16 @@ export default function DrillingExperience() {
         }
       };
 
+      applyState(heroHeader, chapter === "hero");
       applyState(hero, chapter === "hero");
       applyState(intro, chapter === "intro");
       applyState(subsurface, chapter === "subsurface");
       applyState(engineering, chapter === "engineering");
+      applyState(engineeringOverlayWrapRef.current, chapter === "engineering");
       applyState(services, chapter === "services");
       applyState(aquifer, chapter === "aquifer");
     };
 
-    // Reconcile accessibility state when focus moves out of an inactive chapter
     const handleFocusOut =
       (chapter: ChapterId, el: HTMLElement) => (e: FocusEvent) => {
         if (activeChapterRef.current !== chapter) {
@@ -159,6 +184,7 @@ export default function DrillingExperience() {
         }
       };
 
+    const heroHeaderFocusOut = handleFocusOut("hero", heroHeader);
     const heroFocusOut = handleFocusOut("hero", hero);
     const introFocusOut = handleFocusOut("intro", intro);
     const subsurfaceFocusOut = handleFocusOut("subsurface", subsurface);
@@ -166,6 +192,7 @@ export default function DrillingExperience() {
     const servicesFocusOut = handleFocusOut("services", services);
     const aquiferFocusOut = handleFocusOut("aquifer", aquifer);
 
+    heroHeader.addEventListener("focusout", heroHeaderFocusOut);
     hero.addEventListener("focusout", heroFocusOut);
     intro.addEventListener("focusout", introFocusOut);
     subsurface.addEventListener("focusout", subsurfaceFocusOut);
@@ -184,44 +211,48 @@ export default function DrillingExperience() {
     };
 
     const update = (globalProgress: number) => {
-      // 3D scene receives remapped legacy progress [0, 1] clamped at 1.0 during chapters 04-06
-      const legacyProgress = getLegacyProgress(globalProgress, profile);
+      const activeProfile = profileRef.current;
+
+      const legacyProgress = getLegacyProgress(globalProgress, activeProfile);
       progressRef.current = legacyProgress;
 
-      // Chapter 04 local engineering progress [0, 1] (clamped at 1.0 during chapters 05-06)
       const engineeringProgress = getEngineeringProgress(
         globalProgress,
-        profile
+        activeProfile
       );
       engineeringProgressRef.current = engineeringProgress;
 
-      // Chapter 05 local services progress [0, 1] (clamped at 1.0 during chapter 06 to preserve final pose)
-      const servicesProgress = getServicesProgress(globalProgress, profile);
+      const servicesProgress = getServicesProgress(
+        globalProgress,
+        activeProfile
+      );
       servicesProgressRef.current = servicesProgress;
 
-      // Chapter 06 local aquifer progress [0, 1] (prepared for Sprint 06.2 visual motion)
-      const aquiferProgress = getAquiferProgress(globalProgress, profile);
+      const aquiferProgress = getAquiferProgress(globalProgress, activeProfile);
       aquiferProgressRef.current = aquiferProgress;
 
-      // Centralized narrative visibility computation
-      const visibility = getChapterVisibility(globalProgress, profile);
+      const visibility = getChapterVisibility(globalProgress, activeProfile);
       engineeringOpacityRef.current = visibility.engineeringOpacity;
 
-      // Update technical annotations overlay (parent chapter visibility governs exit cleanup)
+      // Engineering desktop callouts & compact sequential pillars
       overlayRef.current?.update(
         engineeringProgress,
         projectedCoordsRef.current,
         visibility.engineeringOpacity
       );
+      engineeringChapterRef.current?.updateCompactPillars(
+        engineeringProgress,
+        visibility.engineeringOpacity
+      );
 
-      // Update sequential services presentation and synchronized decorative visual overlay
+      // Services sequential card & decorative SVG overlay
       servicesChapterRef.current?.update(servicesProgress);
       servicesVisualOverlayRef.current?.update(
         servicesProgress,
         visibility.servicesOpacity
       );
 
-      // Update restrained conceptual aquifer reference indicator & subtle cool backdrop atmosphere
+      // Aquifer discrete desktop marker & cool atmospheric depth accent
       aquiferVisualOverlayRef.current?.update(
         aquiferProgress,
         visibility.aquiferOpacity
@@ -234,8 +265,7 @@ export default function DrillingExperience() {
         aquiferAtmosphereRef.current.style.opacity = atmoOpacity.toFixed(3);
       }
 
-      // Determine active narrative chapter only crossing state boundaries
-      const targetChapter = getActiveChapter(globalProgress, profile);
+      const targetChapter = getActiveChapter(globalProgress, activeProfile);
       if (targetChapter !== activeChapterRef.current) {
         activeChapterRef.current = targetChapter;
         setChapterAccessibility(targetChapter);
@@ -243,17 +273,22 @@ export default function DrillingExperience() {
 
       if (Math.abs(visibility.heroOpacity - lastVisibility.hero) > 0.001) {
         lastVisibility.hero = visibility.heroOpacity;
+        const heroPointer = visibility.heroOpacity > 0.5 ? "auto" : "none";
+        gsap.set(heroHeader, {
+          autoAlpha: visibility.heroOpacity,
+          pointerEvents: heroPointer,
+        });
         gsap.set(hero, {
           autoAlpha: visibility.heroOpacity,
-          y: -22 * (1 - visibility.heroOpacity),
-          pointerEvents: visibility.heroOpacity > 0.5 ? "auto" : "none",
+          y: -18 * (1 - visibility.heroOpacity),
+          pointerEvents: heroPointer,
         });
       }
       if (Math.abs(visibility.introOpacity - lastVisibility.intro) > 0.001) {
         lastVisibility.intro = visibility.introOpacity;
         gsap.set(intro, {
           autoAlpha: visibility.introOpacity,
-          y: 25 * (1 - visibility.introOpacity),
+          y: 20 * (1 - visibility.introOpacity),
         });
       }
       if (
@@ -263,7 +298,7 @@ export default function DrillingExperience() {
         lastVisibility.conclusion = visibility.conclusionOpacity;
         gsap.set(conclusion, {
           autoAlpha: visibility.conclusionOpacity,
-          y: 16 * (1 - visibility.conclusionOpacity),
+          y: 14 * (1 - visibility.conclusionOpacity),
         });
       }
       if (
@@ -273,7 +308,7 @@ export default function DrillingExperience() {
         lastVisibility.subsurface = visibility.subsurfaceOpacity;
         gsap.set(subsurface, {
           autoAlpha: visibility.subsurfaceOpacity,
-          y: 25 * (1 - visibility.subsurfaceOpacity),
+          y: 20 * (1 - visibility.subsurfaceOpacity),
         });
       }
       if (
@@ -283,7 +318,7 @@ export default function DrillingExperience() {
         lastVisibility.engineering = visibility.engineeringOpacity;
         gsap.set(engineering, {
           autoAlpha: visibility.engineeringOpacity,
-          y: 25 * (1 - visibility.engineeringOpacity),
+          y: 20 * (1 - visibility.engineeringOpacity),
         });
       }
       if (
@@ -292,7 +327,7 @@ export default function DrillingExperience() {
         lastVisibility.services = visibility.servicesOpacity;
         gsap.set(services, {
           autoAlpha: visibility.servicesOpacity,
-          y: 25 * (1 - visibility.servicesOpacity),
+          y: 20 * (1 - visibility.servicesOpacity),
         });
       }
       if (
@@ -301,10 +336,12 @@ export default function DrillingExperience() {
         lastVisibility.aquifer = visibility.aquiferOpacity;
         gsap.set(aquifer, {
           autoAlpha: visibility.aquiferOpacity,
-          y: 20 * (1 - visibility.aquiferOpacity),
+          y: 18 * (1 - visibility.aquiferOpacity),
         });
       }
     };
+
+    updateFnRef.current = update;
 
     const trigger = ScrollTrigger.create({
       trigger: section,
@@ -315,16 +352,19 @@ export default function DrillingExperience() {
       onRefresh: (self) => update(self.progress),
     });
 
-    // Synchronize initial chapter accessibility directly from actual trigger progress
+    triggerRef.current = trigger;
+
     const initialProgress = trigger.progress;
-    const initialChapter = getActiveChapter(initialProgress, profile);
+    const initialChapter = getActiveChapter(initialProgress, profileRef.current);
     activeChapterRef.current = initialChapter;
     setChapterAccessibility(initialChapter);
-
     update(initialProgress);
 
     return () => {
       trigger.kill();
+      triggerRef.current = null;
+      updateFnRef.current = null;
+      heroHeader.removeEventListener("focusout", heroHeaderFocusOut);
       hero.removeEventListener("focusout", heroFocusOut);
       intro.removeEventListener("focusout", introFocusOut);
       subsurface.removeEventListener("focusout", subsurfaceFocusOut);
@@ -332,9 +372,77 @@ export default function DrillingExperience() {
       services.removeEventListener("focusout", servicesFocusOut);
       aquifer.removeEventListener("focusout", aquiferFocusOut);
     };
-  }, [isStatic, profile]);
+  }, [isStatic]);
 
-  // When reduced motion or fallback is requested, render clean accessible standard flow
+  // Refresh ScrollTrigger cleanly when layoutProfile or timelineHeight changes without resetting progress
+  useEffect(() => {
+    if (isStatic || !triggerRef.current) return;
+    const rafId = window.requestAnimationFrame(() => {
+      ScrollTrigger.refresh();
+      if (triggerRef.current && updateFnRef.current) {
+        updateFnRef.current(triggerRef.current.progress);
+      }
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [isStatic, layoutProfile, config.timelineHeight]);
+
+  // Overflow safety observer for compact profiles (e.g. 200% browser zoom or large OS text scale)
+  useEffect(() => {
+    if (isStatic || layoutConfig.isDesktopLayout) return;
+    const editorialEl = editorialRegionRef.current;
+    if (!editorialEl) return;
+
+    const checkEditorialOverflow = () => {
+      const availableHeight = editorialEl.clientHeight;
+      if (availableHeight <= 0) return;
+
+      const chapters = [
+        heroRef.current,
+        introRef.current,
+        subsurfaceRef.current,
+        engineeringRef.current,
+        servicesRef.current,
+        aquiferRef.current,
+      ];
+
+      for (const ch of chapters) {
+        if (!ch) continue;
+        // Measure inner content height against available editorial region height
+        const contentBlock = ch.firstElementChild as HTMLElement | null;
+        if (
+          contentBlock &&
+          contentBlock.scrollHeight > availableHeight + 24
+        ) {
+          triggerOverflowFallback();
+          return;
+        }
+      }
+    };
+
+    const rafId = window.requestAnimationFrame(checkEditorialOverflow);
+
+    if (typeof ResizeObserver !== "undefined") {
+      const observer = new ResizeObserver(checkEditorialOverflow);
+      observer.observe(editorialEl);
+      return () => {
+        window.cancelAnimationFrame(rafId);
+        observer.disconnect();
+      };
+    }
+
+    window.addEventListener("resize", checkEditorialOverflow, { passive: true });
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.removeEventListener("resize", checkEditorialOverflow);
+    };
+  }, [
+    isStatic,
+    layoutProfile,
+    layoutConfig.isDesktopLayout,
+    triggerOverflowFallback,
+  ]);
+
+  // Clean accessible document fallback (reduced motion, WebGL unavailable, manual, or layout constraints)
   if (isStatic) {
     return <StaticDrillingExperience autoFocusHeading={manualFallback} />;
   }
@@ -347,6 +455,9 @@ export default function DrillingExperience() {
     );
   };
 
+  const { intro } = DRILLING_CONTENT;
+  const isLandscapeCompact = layoutProfile === "compact_landscape";
+
   return (
     <section
       ref={sectionRef}
@@ -358,15 +469,25 @@ export default function DrillingExperience() {
       <button
         type="button"
         onClick={triggerFallback}
-        className="sr-only focus:not-sr-only focus:absolute focus:top-4 focus:left-4 focus:z-50 focus:rounded focus:border focus:border-red-600 focus:bg-neutral-900 focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white focus:outline-none focus:ring-2 focus:ring-red-500"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[60] focus:rounded focus:border focus:border-red-600 focus:bg-neutral-900 focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white focus:outline-none focus:ring-2 focus:ring-red-500"
       >
         Cambiar a versión de lectura estática (accesible)
       </button>
 
-      <div className="sticky top-0 h-screen h-[100dvh] overflow-hidden">
-        {/* Exactly one persistent Canvas instance for immersive mode, mounted only when confirmed */}
-        <div className="absolute inset-0">
-          {hasMounted && !isStatic && (
+      <ImmersiveViewport
+        layoutConfig={layoutConfig}
+        sceneRegionRef={sceneRegionRef}
+        editorialRegionRef={editorialRegionRef}
+        headerSlot={
+          <div
+            ref={heroHeaderRef}
+            className="pointer-events-auto absolute inset-x-0 top-0 z-30"
+          >
+            <Navbar />
+          </div>
+        }
+        sceneSlot={
+          hasMounted && !isStatic ? (
             <DrillingScene
               progressRef={progressRef}
               engineeringProgressRef={engineeringProgressRef}
@@ -374,97 +495,118 @@ export default function DrillingExperience() {
               aquiferProgressRef={aquiferProgressRef}
               projectedCoordsRef={projectedCoordsRef}
               onProjectionUpdate={handleProjectionUpdate}
+              layoutProfile={layoutProfile}
               isCompact={isCompact}
-              onWebGLError={triggerFallback}
+              onWebGLError={triggerWebGLFallback}
             />
-          )}
-        </div>
+          ) : (
+            <div className="h-full w-full bg-neutral-950" aria-hidden="true" />
+          )
+        }
+        sceneOverlaySlot={
+          <>
+            {/* Subtle cool atmospheric accent inside scene region during Chapter 06 */}
+            <div
+              ref={aquiferAtmosphereRef}
+              aria-hidden="true"
+              style={{ opacity: 0 }}
+              className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_70%_65%,rgba(48,75,85,0.65),transparent_60%)]"
+            />
 
-        {/* Adaptive visual contrast gradient (vertical on mobile, horizontal on desktop) */}
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black via-black/80 via-35% to-transparent to-70% lg:bg-gradient-to-r lg:from-black lg:via-black/55 lg:to-transparent lg:via-50% lg:to-100%" />
-
-        {/* Subtle cool atmospheric depth accent restricted to Aquifer chapter right-side stage */}
-        <div
-          ref={aquiferAtmosphereRef}
-          aria-hidden="true"
-          style={{ opacity: 0 }}
-          className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_75%_68%,rgba(48,75,85,0.65),transparent_58%)]"
-        />
-
-        <div ref={heroRef} className="absolute inset-0 z-20">
-          <Hero />
-        </div>
-
-        <div
-          ref={introRef}
-          className="pointer-events-none invisible absolute inset-0 z-10 flex items-end pb-24 sm:items-center sm:pb-0"
-        >
-          <div className="mx-auto w-full max-w-7xl px-6 lg:px-10">
-            <h2 className="max-w-lg text-3xl font-black leading-tight sm:text-4xl md:text-5xl">
-              Un pozo no comienza con la perforadora.
-            </h2>
-            <p
-              ref={conclusionRef}
-              className="invisible mt-6 max-w-lg text-xl font-semibold text-red-500 md:text-2xl"
+            {/* Chapter 04 desktop floating technical callouts (exact Canvas coordinate origin) */}
+            <div
+              ref={engineeringOverlayWrapRef}
+              className="pointer-events-none absolute inset-0 z-20"
             >
-              Comienza con ingeniería.
-            </p>
-          </div>
-        </div>
+              <EngineeringOverlay
+                ref={overlayRef}
+                enabled={layoutConfig.useDesktopCallouts}
+              />
+            </div>
 
-        <div
-          ref={subsurfaceRef}
-          className="pointer-events-none invisible absolute inset-0 z-10 flex items-end pb-24 sm:items-center sm:pb-0"
-        >
-          <SubsurfaceChapter />
-        </div>
-
-        <div
-          ref={engineeringRef}
-          className="pointer-events-none invisible absolute inset-0 z-10"
-        >
-          {/* Main narrative text container and unified mobile pillars */}
-          <div className="flex h-full w-full items-end pb-24 sm:items-center sm:pb-0">
-            <EngineeringChapter
-              isCompact={isCompact}
-              compactCardRefs={compactCardRefs}
+            {/* Chapter 05 decorative technical SVG graphics bounded strictly to scene region */}
+            <ServicesVisualOverlay
+              ref={servicesVisualOverlayRef}
+              enabled={layoutConfig.allowSceneOverlays}
+              isDesktopLayout={layoutConfig.isDesktopLayout}
             />
-          </div>
 
-          {/* Technical annotations overlay with SVG lines and HTML callout cards for desktop */}
-          <EngineeringOverlay
-            ref={overlayRef}
-            isCompact={isCompact}
-            compactCardRefs={compactCardRefs}
-          />
-        </div>
+            {/* Chapter 06 discrete conceptual formation marker (desktop only) */}
+            <AquiferVisualOverlay
+              ref={aquiferVisualOverlayRef}
+              enabled={layoutConfig.isDesktopLayout}
+            />
+          </>
+        }
+        editorialSlot={
+          <>
+            <div ref={heroRef} className="absolute inset-0 z-20">
+              <Hero layoutProfile={layoutProfile} />
+            </div>
 
-        <div
-          ref={servicesRef}
-          className="pointer-events-none invisible absolute inset-0 z-10"
-        >
-          {/* Decorative technical SVG overlay synchronized with active service */}
-          <ServicesVisualOverlay ref={servicesVisualOverlayRef} />
+            <div
+              ref={introRef}
+              className="pointer-events-none invisible absolute inset-0 z-10"
+            >
+              <ChapterEditorialLayout layoutProfile={layoutProfile}>
+                <h2
+                  className={
+                    isLandscapeCompact
+                      ? "text-2xl font-black leading-tight text-white"
+                      : "text-2xl font-black leading-tight text-white sm:text-4xl md:text-5xl"
+                  }
+                >
+                  {intro.headline}
+                </h2>
+                <p
+                  ref={conclusionRef}
+                  className={
+                    isLandscapeCompact
+                      ? "invisible mt-3 text-lg font-semibold text-red-500"
+                      : "invisible mt-4 text-lg font-semibold text-red-500 sm:mt-6 sm:text-xl md:text-2xl"
+                  }
+                >
+                  {intro.conclusion}
+                </p>
+              </ChapterEditorialLayout>
+            </div>
 
-          {/* Main narrative and sequential service card container */}
-          <div className="flex h-full w-full items-end pb-14 sm:items-center sm:pb-0">
-            <ServicesChapter ref={servicesChapterRef} />
-          </div>
-        </div>
+            <div
+              ref={subsurfaceRef}
+              className="pointer-events-none invisible absolute inset-0 z-10"
+            >
+              <SubsurfaceChapter layoutProfile={layoutProfile} />
+            </div>
 
-        <div
-          ref={aquiferRef}
-          className="pointer-events-none invisible absolute inset-0 z-10"
-        >
-          {/* Discrete conceptual formation marker (desktop only, aria-hidden) */}
-          <AquiferVisualOverlay ref={aquiferVisualOverlayRef} />
+            <div
+              ref={engineeringRef}
+              className="pointer-events-none invisible absolute inset-0 z-10"
+            >
+              <EngineeringChapter
+                ref={engineeringChapterRef}
+                layoutProfile={layoutProfile}
+              />
+            </div>
 
-          {/* Main final narrative block */}
-          <div className="flex h-full w-full items-end pb-16 sm:items-center sm:pb-0">
-            <AquiferChapter />
-          </div>
-        </div>
-      </div>
+            <div
+              ref={servicesRef}
+              className="pointer-events-none invisible absolute inset-0 z-10"
+            >
+              <ServicesChapter
+                ref={servicesChapterRef}
+                layoutProfile={layoutProfile}
+              />
+            </div>
+
+            <div
+              ref={aquiferRef}
+              className="pointer-events-none invisible absolute inset-0 z-10"
+            >
+              <AquiferChapter layoutProfile={layoutProfile} />
+            </div>
+          </>
+        }
+      />
     </section>
   );
 }
