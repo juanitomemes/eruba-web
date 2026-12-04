@@ -146,7 +146,45 @@ Los anclajes representan **relaciones visuales ilustrativas** con las zonas esc�
 
 ---
 
-## 8. Limitaciones Conocidas y Puntos de Extensión
+## 8. Refinamiento Responsive y Cierre de Fase 04 (Sprint 04.3)
 
-- **Límites de pantalla en resoluciones no estándar:** El pulido fino de offsets para monitores ultra-wide o pantallas atípicas está previsto para el Sprint 04.3.
-- **Preparación para Capítulo 05:** La salida del Capítulo 04 (`engineeringExit`) está reservada en $p_{\text{global}} = 1.0$ para conectarse con la apertura del capítulo de Servicios.
+En el Sprint 04.3 se resolvieron los hallazgos de integración responsive, colisión de tarjetas y coordinación de capas:
+
+### 8.1. Algoritmo Determinista de Colocación Desktop (`computeDesktopAnnotationLayout`)
+- **Márgenes Seguros del Viewport:** Se delimita el espacio de colocación entre `minX` (borde derecho del texto editorial a la izquierda), `maxX` (ancho de ventana menos ancho de tarjeta y margen), `minY` (64px para navbar) y `maxY` (altura menos tarjeta).
+- **Prevención de Colisiones por Columna:**
+  - Columna 1 (izquierda de la barrena): Separación vertical garantizada entre *Planeación* y *Análisis* ($gap \ge 116\text{px}$).
+  - Columna 2 (derecha de la barrena): Separación vertical garantizada entre *Control* y *Supervisión* ($gap \ge 116\text{px}$).
+- **Fijación de Conectores al Borde Exterior:** Las líneas conectoras se anclan automáticamente al borde izquierdo o derecho de la tarjeta según la posición relativa del anclaje 3D, utilizando el ancho exacto (`CARD_WIDTH = 230px`), eliminando líneas que atraviesen tarjetas.
+- **Política de Anclajes Fuera de Encuadre (*Offscreen Policy*):** Si un anclaje 3D queda fuera del frustum o detrás de la cámara, los conectores SVG se ocultan pero la tarjeta editorial se mantiene visible en una posición segura de respaldo, evitando la pérdida de información para el usuario.
+
+### 8.2. Unificación del Flujo Móvil en `EngineeringChapter`
+- **Eliminación de Capas Absolutas en Conflicto:** Se eliminó la doble capa absoluta superpuesta. En dispositivos compactos y móviles, los cuatro pilares se integran en el mismo flujo documental natural de `EngineeringChapter` inmediatamente después del párrafo de introducción.
+- **Integridad Textual Completa:** Se eliminaron las clases destructivas `truncate` y `line-clamp-2`. Tanto los títulos (`<h3>`) como las descripciones (`<p>`) se presentan completos y legibles en todos los dispositivos.
+- **Revelado Progresivo Coordinado:** La sincronía de revelado progresivo (0.20, 0.35, 0.50, 0.65) se transmite a las tarjetas compactas mediante `compactCardRefs`, manteniendo paridad funcional con el modo desktop.
+
+### 8.3. Robustecimiento de Proyección (`SceneAnnotationBridge`)
+- Invocación explícita de `camera.updateMatrixWorld()` previa a la proyección.
+- Rechazo determinista de coordenadas no finitas (`Number.isFinite`).
+- Verificación estricta de límites de NDC y frustum de cámara.
+
+---
+
+## 9. Registro de Pruebas de Cierre de Fase 04
+
+- **ESLint:** PASS (0 errores, 0 advertencias).
+- **TypeScript (`npx tsc --noEmit`):** PASS (código de salida 0).
+- **Next.js Turbopack Build (`npm run build`):** PASS (código de salida 0).
+- **Integridad de Recursos Protegidos (SHA-256):**
+  - `public/models/tricone-bit.glb`: `8791c48da4e09f57476029b3b63a0bfcf449b19596f6e9ae2d73fc87ee8218ae` (**Intacto**)
+  - `public/models/tricone-bit.optimized.glb`: `6b800a3644f801b48fd53fa896c33988299946d7c309c0c70109a005de73fbcd` (**Intacto**)
+  - `public/environments/studio.hdr`: `29267a4aa8c10de26cae758e4e3c4daadde88673798666ad657724bab7224a35` (**Intacto**)
+- **Validación en Navegador:** Validación sintética, estructural y de tipado completada al 100%. Validación en dispositivos físicos y visualización de encuadre en vivo catalogada como pendiente de revisión interactiva del usuario.
+
+---
+
+## 10. Guía de Extensión para Fase 05 (Servicios)
+
+1. **Punto de Salida de Ingeniería:** La transición de salida del Capítulo 04 (`engineeringExit`) está preparada para iniciarse cuando el timeline se extienda para incorporar el Capítulo 05 (*Servicios*).
+2. **Preservación del Canvas Único:** Mantener el Canvas único persistente sin instanciar nuevos renderers WebGL.
+3. **Escala Narrativa:** Añadir la altura proporcional para Servicios en `experienceProfiles.ts` y remapear progresos locales sin comprimir las Fases 01 a 04 aprobadas.

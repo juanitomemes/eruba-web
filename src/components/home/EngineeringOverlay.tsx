@@ -4,12 +4,14 @@ import {
   forwardRef,
   useImperativeHandle,
   useRef,
-  type CSSProperties,
+  type RefObject,
 } from "react";
 import {
   ENGINEERING_ANNOTATIONS,
+  CARD_WIDTH,
   type AnnotationId,
   type ProjectedAnnotationsMap,
+  computeDesktopAnnotationLayout,
   getAnnotationOpacity,
 } from "@/lib/engineeringAnnotations";
 
@@ -22,22 +24,23 @@ export interface EngineeringOverlayHandle {
 
 interface EngineeringOverlayProps {
   isCompact?: boolean;
+  compactCardRefs?: RefObject<Record<AnnotationId, HTMLDivElement | null>>;
 }
 
 /**
  * Technical annotations overlay for Chapter 04 (Ingeniería aplicada).
  *
- * Combines:
- * - Decorative SVG connector lines and discrete anchor points (aria-hidden="true").
- * - Semantic HTML callouts with titles (h3) and descriptions (p).
- * - Direct imperative DOM updates via ref to avoid React state churn per scroll frame.
- * - Responsive layout: Full technical callouts with connector lines on desktop;
- *   compact structured list on mobile portrait/landscape to prevent visual noise.
+ * Responsibilities:
+ * - Desktop: Renders discrete SVG connector lines and anchor dots connected to
+ *   clamped, collision-free, floating callout cards in safe visual zones.
+ * - Mobile / Compact: Drives progressive reveal opacity and subtle transform
+ *   on the unified cards inside EngineeringChapter via compactCardRefs.
+ * - Direct DOM manipulation via imperative handle guarantees 60+ FPS without React state churn.
  */
 const EngineeringOverlay = forwardRef<
   EngineeringOverlayHandle,
   EngineeringOverlayProps
->(function EngineeringOverlay({ isCompact = false }, ref) {
+>(function EngineeringOverlay({ compactCardRefs }, ref) {
   // Desktop DOM refs for imperative updates
   const desktopCardRefs = useRef<Record<AnnotationId, HTMLDivElement | null>>({
     planning: null,
@@ -67,14 +70,6 @@ const EngineeringOverlay = forwardRef<
     supervision: null,
   });
 
-  // Mobile / Compact DOM refs for progressive reveal
-  const compactCardRefs = useRef<Record<AnnotationId, HTMLDivElement | null>>({
-    planning: null,
-    analysis: null,
-    control: null,
-    supervision: null,
-  });
-
   useImperativeHandle(
     ref,
     () => ({
@@ -82,71 +77,77 @@ const EngineeringOverlay = forwardRef<
         engineeringProgress: number,
         projectedCoords: ProjectedAnnotationsMap
       ) {
+        const viewportW =
+          typeof window !== "undefined" ? window.innerWidth : 1280;
+        const viewportH =
+          typeof window !== "undefined" ? window.innerHeight : 720;
+
+        // Compute deterministic, collision-free, clamped coordinates for desktop
+        const desktopLayout = computeDesktopAnnotationLayout(
+          projectedCoords,
+          viewportW,
+          viewportH
+        );
+
         for (const annotation of ENGINEERING_ANNOTATIONS) {
           const id = annotation.id;
           const opacity = getAnnotationOpacity(id, engineeringProgress);
           const coords = projectedCoords[id];
+          const layout = desktopLayout[id];
 
-          // 1. Update desktop elements
+          // 1. Update desktop elements (floating cards and SVG connectors)
           const desktopCard = desktopCardRefs.current[id];
           const lineEl = svgLineRefs.current[id];
           const dotEl = svgDotRefs.current[id];
           const ringEl = svgRingRefs.current[id];
 
-          if (coords && coords.visible && opacity > 0.005) {
-            const placement = annotation.desktopPlacement;
-            const targetX = coords.x + placement.xOffset;
-            const targetY = coords.y + placement.yOffset;
-
-            if (desktopCard) {
+          if (desktopCard) {
+            if (opacity > 0.005) {
               desktopCard.style.opacity = opacity.toFixed(3);
-              desktopCard.style.transform = `translate3d(${targetX}px, ${targetY}px, 0)`;
+              desktopCard.style.transform = `translate3d(${layout.cardX}px, ${layout.cardY}px, 0)`;
               desktopCard.style.visibility = "visible";
-              desktopCard.style.pointerEvents = opacity > 0.5 ? "auto" : "none";
-            }
-
-            // Stepped connector path from anchor to card
-            // For left-aligned callouts, line touches the right edge of the card
-            // For right-aligned callouts, line touches the left edge
-            const cardWidth = 220;
-            const cardAttachX =
-              placement.align === "right" ? targetX + cardWidth : targetX;
-            const cardAttachY = targetY + 28;
-
-            const midX = (coords.x + cardAttachX) / 2;
-            const pathData = `M ${coords.x} ${coords.y} L ${midX} ${coords.y} L ${midX} ${cardAttachY} L ${cardAttachX} ${cardAttachY}`;
-
-            if (lineEl) {
-              lineEl.setAttribute("d", pathData);
-              lineEl.style.opacity = (opacity * 0.75).toFixed(3);
-            }
-            if (dotEl) {
-              dotEl.setAttribute("cx", coords.x.toString());
-              dotEl.setAttribute("cy", coords.y.toString());
-              dotEl.style.opacity = opacity.toFixed(3);
-            }
-            if (ringEl) {
-              ringEl.setAttribute("cx", coords.x.toString());
-              ringEl.setAttribute("cy", coords.y.toString());
-              ringEl.style.opacity = (opacity * 0.5).toFixed(3);
-            }
-          } else {
-            if (desktopCard) {
+              desktopCard.style.pointerEvents =
+                opacity > 0.5 ? "auto" : "none";
+            } else {
               desktopCard.style.opacity = "0";
               desktopCard.style.visibility = "hidden";
               desktopCard.style.pointerEvents = "none";
             }
-            if (lineEl) lineEl.style.opacity = "0";
-            if (dotEl) dotEl.style.opacity = "0";
-            if (ringEl) ringEl.style.opacity = "0";
           }
 
-          // 2. Update compact/mobile cards
-          const compactCard = compactCardRefs.current[id];
+          if (lineEl && dotEl && ringEl) {
+            if (
+              coords &&
+              coords.visible &&
+              layout.hasValidConnector &&
+              opacity > 0.005
+            ) {
+              const midX = Math.round((coords.x + layout.attachX) / 2);
+              const pathData = `M ${coords.x} ${coords.y} L ${midX} ${coords.y} L ${midX} ${layout.attachY} L ${layout.attachX} ${layout.attachY}`;
+
+              lineEl.setAttribute("d", pathData);
+              lineEl.style.opacity = (opacity * 0.75).toFixed(3);
+
+              dotEl.setAttribute("cx", coords.x.toString());
+              dotEl.setAttribute("cy", coords.y.toString());
+              dotEl.style.opacity = opacity.toFixed(3);
+
+              ringEl.setAttribute("cx", coords.x.toString());
+              ringEl.setAttribute("cy", coords.y.toString());
+              ringEl.style.opacity = (opacity * 0.5).toFixed(3);
+            } else {
+              lineEl.style.opacity = "0";
+              dotEl.style.opacity = "0";
+              ringEl.style.opacity = "0";
+            }
+          }
+
+          // 2. Update compact / mobile unified cards inside EngineeringChapter
+          const compactCard = compactCardRefs?.current?.[id];
           if (compactCard) {
             if (opacity > 0.005) {
               compactCard.style.opacity = opacity.toFixed(3);
-              compactCard.style.transform = `translateY(${((1 - opacity) * 12).toFixed(1)}px)`;
+              compactCard.style.transform = `translateY(${((1 - opacity) * 10).toFixed(1)}px)`;
               compactCard.style.visibility = "visible";
             } else {
               compactCard.style.opacity = "0";
@@ -156,7 +157,7 @@ const EngineeringOverlay = forwardRef<
         }
       },
     }),
-    []
+    [compactCardRefs]
   );
 
   return (
@@ -225,7 +226,7 @@ const EngineeringOverlay = forwardRef<
         ))}
       </svg>
 
-      {/* Desktop Callout Cards (positioned absolutely in screen pixels) */}
+      {/* Desktop Callout Cards (positioned absolutely in screen pixels within safe bounds) */}
       <div className="hidden lg:block">
         {ENGINEERING_ANNOTATIONS.map((item) => (
           <div
@@ -237,10 +238,11 @@ const EngineeringOverlay = forwardRef<
               position: "absolute",
               top: 0,
               left: 0,
+              width: `${CARD_WIDTH}px`,
               opacity: 0,
               visibility: "hidden",
             }}
-            className="w-[230px] rounded border border-neutral-800/90 bg-neutral-950/85 p-3.5 shadow-2xl backdrop-blur-md transition-shadow hover:border-neutral-700"
+            className="rounded border border-neutral-800/90 bg-neutral-950/85 p-3.5 shadow-2xl backdrop-blur-md transition-shadow hover:border-neutral-700"
           >
             <div className="mb-1.5 flex items-center justify-between">
               <span className="font-mono text-xs font-bold text-red-500">
@@ -258,40 +260,6 @@ const EngineeringOverlay = forwardRef<
             </p>
           </div>
         ))}
-      </div>
-
-      {/* Compact / Mobile Responsive Callouts (Clean technical grid below text in content column) */}
-      <div className="pointer-events-none absolute inset-0 flex items-end pb-8 sm:pb-12 lg:hidden">
-        <div className="mx-auto w-full max-w-7xl px-6">
-          <div className="pointer-events-auto ml-auto grid max-w-lg grid-cols-2 gap-2.5 sm:gap-3">
-            {ENGINEERING_ANNOTATIONS.map((item) => (
-              <div
-                key={`compact-${item.id}`}
-                ref={(el) => {
-                  compactCardRefs.current[item.id] = el;
-                }}
-                style={{
-                  opacity: 0,
-                  visibility: "hidden",
-                }}
-                className="rounded border border-neutral-800/90 bg-neutral-950/90 p-2.5 shadow-lg backdrop-blur-md sm:p-3"
-              >
-                <div className="mb-1 flex items-center gap-1.5">
-                  <span className="h-1.5 w-1.5 rounded-full bg-red-600" />
-                  <span className="font-mono text-[10px] font-bold text-red-500">
-                    {item.number}
-                  </span>
-                  <h3 className="truncate text-xs font-bold text-white sm:text-sm">
-                    {item.title}
-                  </h3>
-                </div>
-                <p className="line-clamp-2 text-[11px] leading-tight text-neutral-400 sm:text-xs">
-                  {item.description}
-                </p>
-              </div>
-            ))}
-          </div>
-        </div>
       </div>
     </div>
   );

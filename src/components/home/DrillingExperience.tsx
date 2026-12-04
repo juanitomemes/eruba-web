@@ -22,6 +22,7 @@ import {
 } from "@/lib/drillingTimeline";
 import {
   type ProjectedAnnotationsMap,
+  type AnnotationId,
   createDefaultProjectedMap,
 } from "@/lib/engineeringAnnotations";
 
@@ -62,6 +63,12 @@ export default function DrillingExperience() {
     createDefaultProjectedMap()
   );
   const overlayRef = useRef<EngineeringOverlayHandle>(null);
+  const compactCardRefs = useRef<Record<AnnotationId, HTMLDivElement | null>>({
+    planning: null,
+    analysis: null,
+    control: null,
+    supervision: null,
+  });
   const activeChapterRef = useRef<ChapterId>("hero");
 
   useEffect(() => {
@@ -283,13 +290,20 @@ export default function DrillingExperience() {
           ref={engineeringRef}
           className="pointer-events-none invisible absolute inset-0 z-10"
         >
-          {/* Main narrative text container */}
+          {/* Main narrative text container and unified mobile pillars */}
           <div className="flex h-full w-full items-end pb-24 sm:items-center sm:pb-0">
-            <EngineeringChapter />
+            <EngineeringChapter
+              isCompact={isCompact}
+              compactCardRefs={compactCardRefs}
+            />
           </div>
 
-          {/* Technical annotations overlay with SVG lines and HTML callout cards */}
-          <EngineeringOverlay ref={overlayRef} isCompact={isCompact} />
+          {/* Technical annotations overlay with SVG lines and HTML callout cards for desktop */}
+          <EngineeringOverlay
+            ref={overlayRef}
+            isCompact={isCompact}
+            compactCardRefs={compactCardRefs}
+          />
         </div>
       </div>
     </section>

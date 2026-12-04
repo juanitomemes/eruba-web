@@ -10,6 +10,10 @@ export const ANNOTATION_IDS: readonly AnnotationId[] = [
   "supervision",
 ] as const;
 
+export const CARD_WIDTH = 230;
+export const CARD_HEIGHT = 100;
+export const CARD_ATTACH_Y_OFFSET = 28;
+
 export interface AnnotationAnchor3D {
   readonly x: number;
   readonly y: number;
@@ -48,6 +52,14 @@ export interface ProjectedPoint2D {
 }
 
 export type ProjectedAnnotationsMap = Record<AnnotationId, ProjectedPoint2D>;
+
+export interface DesktopCardLayout {
+  cardX: number;
+  cardY: number;
+  attachX: number;
+  attachY: number;
+  hasValidConnector: boolean;
+}
 
 const findPillar = (id: AnnotationId): EditorialPillar => {
   const pillar = DRILLING_CONTENT.engineering.pillars.find((p) => p.id === id);
@@ -182,4 +194,122 @@ export function createDefaultProjectedMap(): ProjectedAnnotationsMap {
     control: { x: 0, y: 0, visible: false },
     supervision: { x: 0, y: 0, visible: false },
   };
+}
+
+/**
+ * Computes deterministic, collision-free, viewport-clamped positions for desktop callouts.
+ * - Prevents cards from overflowing viewport edges.
+ * - Prevents cards from overlapping the left-hand narrative text.
+ * - Enforces minimum vertical separation between cards in the same column (planning vs analysis, control vs supervision).
+ * - Determines exact connector attachment coordinates at card edges.
+ * - Provides graceful fallback positioning if 3D anchors are offscreen.
+ */
+export function computeDesktopAnnotationLayout(
+  projectedCoords: ProjectedAnnotationsMap,
+  viewportWidth: number,
+  viewportHeight: number
+): Record<AnnotationId, DesktopCardLayout> {
+  const minX = Math.max(24, Math.min(560, viewportWidth * 0.42));
+  const maxX = Math.max(minX + CARD_WIDTH, viewportWidth - CARD_WIDTH - 24);
+  const minY = 64;
+  const maxY = Math.max(minY + CARD_HEIGHT, viewportHeight - CARD_HEIGHT - 32);
+
+  // Default fallback slots if 3D anchors are offscreen
+  const fallbackSlots: Record<AnnotationId, { x: number; y: number }> = {
+    planning: { x: minX + 20, y: minY + 30 },
+    analysis: { x: minX + 20, y: minY + CARD_HEIGHT + 50 },
+    control: { x: maxX - 20, y: minY + 60 },
+    supervision: { x: maxX - 20, y: minY + CARD_HEIGHT + 80 },
+  };
+
+  const rawPositions: Record<
+    AnnotationId,
+    { x: number; y: number; hasValidConnector: boolean }
+  > = {
+    planning: { x: 0, y: 0, hasValidConnector: false },
+    analysis: { x: 0, y: 0, hasValidConnector: false },
+    control: { x: 0, y: 0, hasValidConnector: false },
+    supervision: { x: 0, y: 0, hasValidConnector: false },
+  };
+
+  for (const annotation of ENGINEERING_ANNOTATIONS) {
+    const id = annotation.id;
+    const coords = projectedCoords[id];
+    if (coords && coords.visible) {
+      const placement = annotation.desktopPlacement;
+      const targetX = coords.x + placement.xOffset;
+      const targetY = coords.y + placement.yOffset;
+      rawPositions[id] = {
+        x: Math.min(maxX, Math.max(minX, targetX)),
+        y: Math.min(maxY, Math.max(minY, targetY)),
+        hasValidConnector: true,
+      };
+    } else {
+      rawPositions[id] = {
+        x: fallbackSlots[id].x,
+        y: fallbackSlots[id].y,
+        hasValidConnector: false,
+      };
+    }
+  }
+
+  // Column 1 vertical separation: planning & analysis
+  const col1MinGap = CARD_HEIGHT + 16;
+  if (rawPositions.analysis.y < rawPositions.planning.y + col1MinGap) {
+    rawPositions.analysis.y = Math.min(
+      maxY,
+      rawPositions.planning.y + col1MinGap
+    );
+    if (rawPositions.analysis.y >= maxY) {
+      rawPositions.planning.y = Math.max(
+        minY,
+        rawPositions.analysis.y - col1MinGap
+      );
+    }
+  }
+
+  // Column 2 vertical separation: control & supervision
+  const col2MinGap = CARD_HEIGHT + 16;
+  if (rawPositions.supervision.y < rawPositions.control.y + col2MinGap) {
+    rawPositions.supervision.y = Math.min(
+      maxY,
+      rawPositions.control.y + col2MinGap
+    );
+    if (rawPositions.supervision.y >= maxY) {
+      rawPositions.control.y = Math.max(
+        minY,
+        rawPositions.supervision.y - col2MinGap
+      );
+    }
+  }
+
+  const result: Record<AnnotationId, DesktopCardLayout> = {} as Record<
+    AnnotationId,
+    DesktopCardLayout
+  >;
+
+  for (const annotation of ENGINEERING_ANNOTATIONS) {
+    const id = annotation.id;
+    const pos = rawPositions[id];
+    const coords = projectedCoords[id];
+
+    // Determine connector attachment point at card edge
+    let attachX: number;
+    if (coords && coords.visible) {
+      attachX = pos.x > coords.x ? pos.x : pos.x + CARD_WIDTH;
+    } else {
+      attachX = pos.x;
+    }
+    const attachY = pos.y + CARD_ATTACH_Y_OFFSET;
+
+    result[id] = {
+      cardX: Math.round(pos.x),
+      cardY: Math.round(pos.y),
+      attachX: Math.round(attachX),
+      attachY: Math.round(attachY),
+      hasValidConnector: pos.hasValidConnector,
+    };
+  }
+
+  return result;
 }

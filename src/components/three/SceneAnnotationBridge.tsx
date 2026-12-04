@@ -20,10 +20,11 @@ interface SceneAnnotationBridgeProps {
  * for the HTML/SVG technical overlay.
  *
  * Characteristics:
+ * - Guarantees camera world matrices are updated before projecting.
  * - Reuses single Vector3 instance (zero heap allocations per frame).
  * - Avoids React state churn by updating a shared mutable coordinates ref.
  * - Disables projection when engineering chapter is not active and size hasn't changed.
- * - Detects points behind camera or outside view frustum.
+ * - Rejects non-finite coordinates and detects points behind camera or outside view frustum.
  */
 export default function SceneAnnotationBridge({
   engineeringProgressRef,
@@ -50,6 +51,9 @@ export default function SceneAnnotationBridge({
     // Skip heavy projection calculations when engineering chapter is inactive and viewport hasn't resized
     if (engP <= 0 && !sizeChanged) return;
 
+    // Explicitly update camera matrices to guarantee current frame precision
+    camera.updateMatrixWorld();
+
     let hasChanged = false;
     const targetMap = projectedCoordsRef.current;
 
@@ -60,13 +64,26 @@ export default function SceneAnnotationBridge({
       tempVec.current.set(anchor.x, anchor.y, anchor.z);
       tempVec.current.project(camera);
 
+      // Reject non-finite coordinates immediately
+      if (
+        !Number.isFinite(tempVec.current.x) ||
+        !Number.isFinite(tempVec.current.y) ||
+        !Number.isFinite(tempVec.current.z)
+      ) {
+        if (targetMap[annotation.id]?.visible) {
+          targetMap[annotation.id] = { x: 0, y: 0, visible: false };
+          hasChanged = true;
+        }
+        continue;
+      }
+
       // Check if point is in front of camera plane (-1 < z < 1 in NDC)
       const isInFront = tempVec.current.z > -1 && tempVec.current.z < 1;
       const isWithinBounds =
-        tempVec.current.x >= -1.25 &&
-        tempVec.current.x <= 1.25 &&
-        tempVec.current.y >= -1.25 &&
-        tempVec.current.y <= 1.25;
+        tempVec.current.x >= -1.15 &&
+        tempVec.current.x <= 1.15 &&
+        tempVec.current.y >= -1.15 &&
+        tempVec.current.y <= 1.15;
 
       const isVisible = isInFront && isWithinBounds;
 
