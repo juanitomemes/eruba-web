@@ -24,6 +24,13 @@ export interface EditorialService {
   readonly description: string;
 }
 
+export interface EditorialCtaMetadata {
+  readonly label: string;
+  readonly destination: string;
+  /** True only when the target corporate section/route exists in the rendered DOM */
+  readonly isDestinationReady: boolean;
+}
+
 export interface DrillingEditorialContent {
   readonly hero: {
     readonly eyebrow: string;
@@ -59,6 +66,14 @@ export interface DrillingEditorialContent {
     readonly headline: string;
     readonly body: string;
     readonly items: readonly EditorialService[];
+  };
+  readonly aquifer: {
+    readonly id: string;
+    readonly eyebrow: string;
+    readonly headline: string;
+    readonly body: string;
+    readonly disclaimer: string;
+    readonly primaryCta: EditorialCtaMetadata;
   };
 }
 
@@ -158,5 +173,19 @@ export const DRILLING_CONTENT: DrillingEditorialContent = {
           "Fortalecimiento de la cultura de seguridad operacional.",
       },
     ],
+  },
+  aquifer: {
+    id: "aquifer",
+    eyebrow: "06 / El acuífero",
+    headline:
+      "Nuestro objetivo: maximizar la capacidad de aportación del acuífero.",
+    body: "Ingeniería, experiencia y criterio técnico aplicados al desarrollo de pozos de agua, considerando las condiciones particulares de cada proyecto.",
+    disclaimer:
+      "Visualización conceptual. No representa una formación geológica ni un proyecto específico.",
+    primaryCta: {
+      label: "Hablemos de tu proyecto",
+      destination: "#contacto",
+      isDestinationReady: false,
+    },
   },
 } as const;

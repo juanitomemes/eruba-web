@@ -20,7 +20,8 @@ export default function StaticDrillingExperience({
   autoFocusHeading = false,
 }: StaticDrillingExperienceProps) {
   const headingRef = useRef<HTMLHeadingElement>(null);
-  const { hero, intro, subsurface, engineering, services } = DRILLING_CONTENT;
+  const { hero, intro, subsurface, engineering, services, aquifer } =
+    DRILLING_CONTENT;
 
   useEffect(() => {
     if (autoFocusHeading) {
@@ -240,6 +241,51 @@ export default function StaticDrillingExperience({
                   </li>
                 ))}
               </ol>
+            </div>
+          </div>
+        </section>
+
+        {/* Chapter 06: El acuífero */}
+        <section
+          id="acuifero"
+          aria-labelledby="aquifer-heading"
+          className="border-t border-neutral-800/80 bg-neutral-900/40 px-6 py-24 lg:px-10"
+        >
+          <div className="mx-auto w-full max-w-7xl">
+            <div className="max-w-2xl">
+              <p className="mb-4 text-xs font-semibold uppercase tracking-[0.28em] text-neutral-400 md:text-sm">
+                {aquifer.eyebrow}
+              </p>
+              <div className="mb-6 h-[2px] w-12 bg-red-600" />
+
+              <h2
+                id="aquifer-heading"
+                className="text-3xl font-black leading-tight text-white sm:text-4xl md:text-5xl"
+              >
+                {aquifer.headline}
+              </h2>
+
+              <p className="mt-6 text-base leading-relaxed text-neutral-300 md:text-lg">
+                {aquifer.body}
+              </p>
+
+              {aquifer.primaryCta.isDestinationReady && (
+                <div className="mt-8">
+                  <a
+                    href={aquifer.primaryCta.destination}
+                    className="inline-flex items-center justify-center bg-red-600 px-6 py-3.5 text-sm font-semibold text-white transition hover:bg-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2 focus-visible:ring-offset-neutral-950"
+                  >
+                    {aquifer.primaryCta.label}
+                  </a>
+                </div>
+              )}
+
+              <div className="mt-8 rounded-lg border border-neutral-800 bg-neutral-950/60 p-6">
+                <p className="text-xs leading-relaxed text-neutral-400">
+                  <strong className="text-neutral-300">Nota técnica:</strong>{" "}
+                  {aquifer.disclaimer}
+                </p>
+              </div>
             </div>
           </div>
         </section>

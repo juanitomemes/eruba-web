@@ -14,6 +14,8 @@ export interface ProfileConfig {
   timelineHeight: string;
   /** Effective scrollable distance in vh (timelineHeight - 100vh sticky viewport); 0 for static */
   scrollableDistanceVh: number;
+  /** Scrollable distance in vh preserved for chapters 01-05 prior to Chapter 06 extension */
+  preservedFiveChapterScrollVh: number;
   /** Scrollable distance in vh preserved for chapters 01-04 prior to Chapter 05 extension */
   previousScrollableDistanceVh: number;
 }
@@ -25,8 +27,9 @@ export const EXPERIENCE_PROFILES: Record<ExperienceProfile, ProfileConfig> = {
     simplify3D: false,
     dprCap: 1.75,
     enableShadows: true,
-    timelineHeight: "700vh",
-    scrollableDistanceVh: 600,
+    timelineHeight: "830vh",
+    scrollableDistanceVh: 730,
+    preservedFiveChapterScrollVh: 600,
     previousScrollableDistanceVh: 450,
   },
   compact: {
@@ -35,8 +38,9 @@ export const EXPERIENCE_PROFILES: Record<ExperienceProfile, ProfileConfig> = {
     simplify3D: true,
     dprCap: 1.25,
     enableShadows: true,
-    timelineHeight: "610vh",
-    scrollableDistanceVh: 510,
+    timelineHeight: "720vh",
+    scrollableDistanceVh: 620,
+    preservedFiveChapterScrollVh: 510,
     previousScrollableDistanceVh: 380,
   },
   static: {
@@ -47,6 +51,7 @@ export const EXPERIENCE_PROFILES: Record<ExperienceProfile, ProfileConfig> = {
     enableShadows: false,
     timelineHeight: "auto",
     scrollableDistanceVh: 0,
+    preservedFiveChapterScrollVh: 0,
     previousScrollableDistanceVh: 0,
   },
 };

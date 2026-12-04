@@ -17,6 +17,7 @@ import ServicesChapter, {
 import ServicesVisualOverlay, {
   type ServicesVisualOverlayHandle,
 } from "./ServicesVisualOverlay";
+import AquiferChapter from "./AquiferChapter";
 import StaticDrillingExperience from "./StaticDrillingExperience";
 import { useExperienceMode } from "@/hooks/useExperienceMode";
 import {
@@ -25,6 +26,7 @@ import {
   getLegacyProgress,
   getEngineeringProgress,
   getServicesProgress,
+  getAquiferProgress,
   getChapterVisibility,
 } from "@/lib/drillingTimeline";
 import {
@@ -71,12 +73,14 @@ export default function DrillingExperience() {
   const subsurfaceRef = useRef<HTMLDivElement>(null);
   const engineeringRef = useRef<HTMLDivElement>(null);
   const servicesRef = useRef<HTMLDivElement>(null);
+  const aquiferRef = useRef<HTMLDivElement>(null);
 
   // Motion and timeline progress refs
   const progressRef = useRef(0);
   const engineeringProgressRef = useRef(0);
   const engineeringOpacityRef = useRef(0);
   const servicesProgressRef = useRef(0);
+  const aquiferProgressRef = useRef(0);
   const projectedCoordsRef = useRef<ProjectedAnnotationsMap>(
     createDefaultProjectedMap()
   );
@@ -102,6 +106,7 @@ export default function DrillingExperience() {
     const subsurface = subsurfaceRef.current;
     const engineering = engineeringRef.current;
     const services = servicesRef.current;
+    const aquifer = aquiferRef.current;
     if (
       !section ||
       !hero ||
@@ -109,7 +114,8 @@ export default function DrillingExperience() {
       !conclusion ||
       !subsurface ||
       !engineering ||
-      !services
+      !services ||
+      !aquifer
     )
       return;
 
@@ -133,6 +139,7 @@ export default function DrillingExperience() {
       applyState(subsurface, chapter === "subsurface");
       applyState(engineering, chapter === "engineering");
       applyState(services, chapter === "services");
+      applyState(aquifer, chapter === "aquifer");
     };
 
     // Reconcile accessibility state when focus moves out of an inactive chapter
@@ -152,12 +159,14 @@ export default function DrillingExperience() {
     const subsurfaceFocusOut = handleFocusOut("subsurface", subsurface);
     const engineeringFocusOut = handleFocusOut("engineering", engineering);
     const servicesFocusOut = handleFocusOut("services", services);
+    const aquiferFocusOut = handleFocusOut("aquifer", aquifer);
 
     hero.addEventListener("focusout", heroFocusOut);
     intro.addEventListener("focusout", introFocusOut);
     subsurface.addEventListener("focusout", subsurfaceFocusOut);
     engineering.addEventListener("focusout", engineeringFocusOut);
     services.addEventListener("focusout", servicesFocusOut);
+    aquifer.addEventListener("focusout", aquiferFocusOut);
 
     const lastVisibility = {
       hero: -1,
@@ -166,23 +175,28 @@ export default function DrillingExperience() {
       subsurface: -1,
       engineering: -1,
       services: -1,
+      aquifer: -1,
     };
 
     const update = (globalProgress: number) => {
-      // 3D scene receives remapped legacy progress [0, 1] clamped at 1.0 during chapters 04 & 05
+      // 3D scene receives remapped legacy progress [0, 1] clamped at 1.0 during chapters 04-06
       const legacyProgress = getLegacyProgress(globalProgress, profile);
       progressRef.current = legacyProgress;
 
-      // Chapter 04 local engineering progress [0, 1] (clamped at 1.0 during chapter 05)
+      // Chapter 04 local engineering progress [0, 1] (clamped at 1.0 during chapters 05-06)
       const engineeringProgress = getEngineeringProgress(
         globalProgress,
         profile
       );
       engineeringProgressRef.current = engineeringProgress;
 
-      // Chapter 05 local services progress [0, 1]
+      // Chapter 05 local services progress [0, 1] (clamped at 1.0 during chapter 06 to preserve final pose)
       const servicesProgress = getServicesProgress(globalProgress, profile);
       servicesProgressRef.current = servicesProgress;
+
+      // Chapter 06 local aquifer progress [0, 1] (prepared for Sprint 06.2 visual motion)
+      const aquiferProgress = getAquiferProgress(globalProgress, profile);
+      aquiferProgressRef.current = aquiferProgress;
 
       // Centralized narrative visibility computation
       const visibility = getChapterVisibility(globalProgress, profile);
@@ -263,6 +277,15 @@ export default function DrillingExperience() {
           y: 25 * (1 - visibility.servicesOpacity),
         });
       }
+      if (
+        Math.abs(visibility.aquiferOpacity - lastVisibility.aquifer) > 0.001
+      ) {
+        lastVisibility.aquifer = visibility.aquiferOpacity;
+        gsap.set(aquifer, {
+          autoAlpha: visibility.aquiferOpacity,
+          y: 20 * (1 - visibility.aquiferOpacity),
+        });
+      }
     };
 
     const trigger = ScrollTrigger.create({
@@ -289,6 +312,7 @@ export default function DrillingExperience() {
       subsurface.removeEventListener("focusout", subsurfaceFocusOut);
       engineering.removeEventListener("focusout", engineeringFocusOut);
       services.removeEventListener("focusout", servicesFocusOut);
+      aquifer.removeEventListener("focusout", aquiferFocusOut);
     };
   }, [isStatic, profile]);
 
@@ -399,6 +423,13 @@ export default function DrillingExperience() {
           <div className="flex h-full w-full items-end pb-14 sm:items-center sm:pb-0">
             <ServicesChapter ref={servicesChapterRef} />
           </div>
+        </div>
+
+        <div
+          ref={aquiferRef}
+          className="pointer-events-none invisible absolute inset-0 z-10 flex items-end pb-16 sm:items-center sm:pb-0"
+        >
+          <AquiferChapter />
         </div>
       </div>
     </section>

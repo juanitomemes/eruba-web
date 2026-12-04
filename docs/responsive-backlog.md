@@ -55,3 +55,10 @@ El sprint responsive integral deberá validar todos los capítulos (01 a 06) en 
 | Móvil horizontal | `844x390` | Landscape corto (`compact`) |
 | Laptop estándar | `1280x720` | Landscape (`desktop`) |
 | Monitor Full HD | `1920x1080` | Landscape (`desktop`) |
+
+---
+
+## 5. Actualización de Seguimiento (Sprint 06.1 — El acuífero)
+
+- El Capítulo 06 (`AquiferChapter.tsx`) fue integrado utilizando un bloque editorial único y ligero (`pb-16 sm:items-center sm:pb-0`) sin tarjetas densas ni overlays adicionales, evitando agravar la deuda responsive existente.
+- La revisión transversal de balance vertical y encuadre móvil de los seis capítulos inmersivos (01 a 06) queda lista para programarse tras completar el cierre visual de la Fase 06 (Sprint 06.2).
