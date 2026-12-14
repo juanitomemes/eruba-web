@@ -34,11 +34,12 @@ export default function ImmersiveViewport({
   const { isDesktopLayout, isCompactPortrait, isCompactLandscape } =
     layoutConfig;
 
+  // Use exclusively `sticky` (never combined with `relative`) so computed position is deterministically sticky
   const shellClassName = isDesktopLayout
-    ? "sticky top-0 relative h-screen h-[100dvh] w-full overflow-hidden bg-neutral-950"
+    ? "sticky top-0 h-screen h-[100dvh] w-full overflow-hidden bg-neutral-950"
     : isCompactPortrait
-      ? "sticky top-0 relative flex h-screen h-[100dvh] w-full flex-col overflow-hidden bg-neutral-950 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"
-      : "sticky top-0 relative grid h-screen h-[100dvh] w-full grid-cols-[minmax(0,1.04fr)_minmax(0,0.96fr)] overflow-hidden bg-neutral-950 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]";
+      ? "sticky top-0 flex h-screen h-[100dvh] w-full flex-col overflow-hidden bg-neutral-950 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"
+      : "sticky top-0 grid h-screen h-[100dvh] w-full grid-cols-[minmax(0,1.04fr)_minmax(0,0.96fr)] overflow-hidden bg-neutral-950 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]";
 
   const sceneRegionClassName = isDesktopLayout
     ? "absolute inset-0 overflow-hidden"

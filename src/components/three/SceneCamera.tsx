@@ -70,31 +70,33 @@ export default function SceneCamera({
       );
       sectionFocus.current.set(0.65, -0.76 - 0.16 * subsurface, -0.4);
     } else if (resolvedProfile === "compact_portrait") {
-      // Dedicated upper scene box: center on BOREHOLE_X (2.6) using actual Canvas aspect ratio
-      const aspectCompensation = Math.min(1.42, Math.max(1.0, 1.38 / aspect));
+      // Calibrated upper scene framing: stronger Hero bit prominence + balanced cutaway & aquifer visibility
+      const heroComp = Math.min(1.22, Math.max(0.95, 1.12 / aspect));
+      const sectionComp = Math.min(1.32, Math.max(1.0, 1.24 / aspect));
 
-      heroPosition.current.set(2.6, 0.7, 6.4 * aspectCompensation);
+      heroPosition.current.set(2.6, 0.45, 5.15 * heroComp);
       heroFocus.current.set(2.6, -0.05, 0);
 
       sectionPosition.current.set(
         2.6,
-        0.38 - 0.12 * subsurface,
-        8.6 * aspectCompensation + 0.15 * subsurface
+        0.28 - 0.12 * subsurface,
+        7.65 * sectionComp + 0.15 * subsurface
       );
-      sectionFocus.current.set(2.6, -0.68 - 0.16 * subsurface, -0.35);
+      sectionFocus.current.set(2.6, -0.72 - 0.16 * subsurface, -0.35);
     } else {
-      // Dedicated right-hand scene region in compact_landscape: center on BOREHOLE_X (2.6)
-      const aspectCompensation = Math.min(1.45, Math.max(1.0, 1.45 / aspect));
+      // Dedicated right-hand scene region in compact_landscape: center cleanly on BOREHOLE_X (2.6)
+      const heroComp = Math.min(1.25, Math.max(0.96, 1.16 / aspect));
+      const sectionComp = Math.min(1.36, Math.max(1.0, 1.32 / aspect));
 
-      heroPosition.current.set(2.6, 0.6, 6.2 * aspectCompensation);
+      heroPosition.current.set(2.6, 0.45, 5.3 * heroComp);
       heroFocus.current.set(2.6, -0.05, 0);
 
       sectionPosition.current.set(
         2.6,
-        0.35 - 0.1 * subsurface,
-        8.4 * aspectCompensation + 0.15 * subsurface
+        0.3 - 0.1 * subsurface,
+        7.8 * sectionComp + 0.15 * subsurface
       );
-      sectionFocus.current.set(2.6, -0.65 - 0.15 * subsurface, -0.35);
+      sectionFocus.current.set(2.6, -0.68 - 0.15 * subsurface, -0.35);
     }
 
     currentPosition.current.lerpVectors(

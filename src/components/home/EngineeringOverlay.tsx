@@ -8,9 +8,11 @@ import {
 } from "react";
 import {
   ENGINEERING_ANNOTATIONS,
+  ANNOTATION_IDS,
   CARD_WIDTH,
   type AnnotationId,
   type ProjectedAnnotationsMap,
+  type MeasuredCardDimensionsMap,
   computeDesktopAnnotationLayout,
   getAnnotationOpacity,
 } from "@/lib/engineeringAnnotations";
@@ -19,7 +21,8 @@ export interface EngineeringOverlayHandle {
   update: (
     engineeringProgress: number,
     projectedCoords: ProjectedAnnotationsMap,
-    chapterOpacity?: number
+    chapterOpacity?: number,
+    reservedLeftPx?: number
   ) => void;
 }
 
@@ -31,11 +34,10 @@ interface EngineeringOverlayProps {
 /**
  * Technical annotations overlay for Chapter 04 (Ingeniería aplicada) on desktop profiles.
  *
- * Coordinate Origin Alignment:
- * - Mounted inside ImmersiveViewport's sceneRegion so its SVG and floating HTML cards
- *   share the exact local coordinate origin with the Three.js Canvas and SceneAnnotationBridge.
- * - Uses ResizeObserver (never per-frame layout reads) to track actual sceneRegion bounds.
- * - Unmounted when `enabled` is false (compact/mobile), avoiding duplicate accessible cards.
+ * Calibrated Placement:
+ * - Observes actual rendered card dimensions via ResizeObserver (cached in ref, zero per-frame reads).
+ * - Resolves both intra-column and cross-column collisions while respecting real editorial bounds.
+ * - Attaches thin neutral connectors cleanly to measured outer card edges.
  */
 const EngineeringOverlay = forwardRef<
   EngineeringOverlayHandle,
@@ -43,6 +45,7 @@ const EngineeringOverlay = forwardRef<
 >(function EngineeringOverlay({ enabled }, ref) {
   const containerRef = useRef<HTMLDivElement>(null);
   const regionSizeRef = useRef({ width: 1280, height: 720 });
+  const measuredCardsRef = useRef<MeasuredCardDimensionsMap>({});
 
   const desktopCardRefs = useRef<Record<AnnotationId, HTMLDivElement | null>>({
     planning: null,
@@ -79,21 +82,36 @@ const EngineeringOverlay = forwardRef<
     const container = containerRef.current;
     if (!container) return;
 
-    const updateBounds = () => {
+    const measureAll = () => {
       regionSizeRef.current.width = container.clientWidth || 1280;
       regionSizeRef.current.height = container.clientHeight || 720;
+
+      for (const id of ANNOTATION_IDS) {
+        const card = desktopCardRefs.current[id];
+        if (card) {
+          const w = card.offsetWidth;
+          const h = card.offsetHeight;
+          if (w > 40 && h > 40) {
+            measuredCardsRef.current[id] = { width: w, height: h };
+          }
+        }
+      }
     };
 
-    updateBounds();
+    measureAll();
 
     if (typeof ResizeObserver !== "undefined") {
-      const observer = new ResizeObserver(updateBounds);
+      const observer = new ResizeObserver(measureAll);
       observer.observe(container);
+      for (const id of ANNOTATION_IDS) {
+        const card = desktopCardRefs.current[id];
+        if (card) observer.observe(card);
+      }
       return () => observer.disconnect();
     }
 
-    window.addEventListener("resize", updateBounds, { passive: true });
-    return () => window.removeEventListener("resize", updateBounds);
+    window.addEventListener("resize", measureAll, { passive: true });
+    return () => window.removeEventListener("resize", measureAll);
   }, [enabled]);
 
   useImperativeHandle(
@@ -102,7 +120,8 @@ const EngineeringOverlay = forwardRef<
       update(
         engineeringProgress: number,
         projectedCoords: ProjectedAnnotationsMap,
-        chapterOpacity = 1
+        chapterOpacity = 1,
+        reservedLeftPx?: number
       ) {
         if (!enabled) return;
 
@@ -137,7 +156,9 @@ const EngineeringOverlay = forwardRef<
         const desktopLayout = computeDesktopAnnotationLayout(
           projectedCoords,
           width,
-          height
+          height,
+          measuredCardsRef.current,
+          reservedLeftPx
         );
 
         for (const annotation of ENGINEERING_ANNOTATIONS) {
@@ -177,7 +198,7 @@ const EngineeringOverlay = forwardRef<
               const pathData = `M ${coords.x} ${coords.y} L ${midX} ${coords.y} L ${midX} ${layout.attachY} L ${layout.attachX} ${layout.attachY}`;
 
               lineEl.setAttribute("d", pathData);
-              lineEl.style.opacity = (effectiveOpacity * 0.75).toFixed(3);
+              lineEl.style.opacity = (effectiveOpacity * 0.85).toFixed(3);
 
               dotEl.setAttribute("cx", coords.x.toString());
               dotEl.setAttribute("cy", coords.y.toString());
@@ -185,7 +206,7 @@ const EngineeringOverlay = forwardRef<
 
               ringEl.setAttribute("cx", coords.x.toString());
               ringEl.setAttribute("cy", coords.y.toString());
-              ringEl.style.opacity = (effectiveOpacity * 0.5).toFixed(3);
+              ringEl.style.opacity = (effectiveOpacity * 0.6).toFixed(3);
             } else {
               lineEl.style.opacity = "0";
               dotEl.style.opacity = "0";
@@ -222,7 +243,7 @@ const EngineeringOverlay = forwardRef<
             fx="50%"
             fy="50%"
           >
-            <stop offset="0%" stopColor="#dc2626" stopOpacity="0.8" />
+            <stop offset="0%" stopColor="#dc2626" stopOpacity="0.85" />
             <stop offset="100%" stopColor="#dc2626" stopOpacity="0" />
           </radialGradient>
         </defs>
@@ -236,7 +257,7 @@ const EngineeringOverlay = forwardRef<
               r="9"
               fill="url(#anchor-glow)"
               stroke="#dc2626"
-              strokeWidth="1"
+              strokeWidth="1.1"
               strokeDasharray="2,2"
               opacity="0"
             />
@@ -247,7 +268,7 @@ const EngineeringOverlay = forwardRef<
               r="3.5"
               fill="#dc2626"
               stroke="#ffffff"
-              strokeWidth="1"
+              strokeWidth="1.1"
               opacity="0"
             />
             <path
@@ -255,8 +276,8 @@ const EngineeringOverlay = forwardRef<
                 svgLineRefs.current[item.id] = el;
               }}
               fill="none"
-              stroke="rgba(255, 255, 255, 0.42)"
-              strokeWidth="1.2"
+              stroke="rgba(255, 255, 255, 0.54)"
+              strokeWidth="1.25"
               strokeDasharray="3,3"
               strokeLinecap="round"
               strokeLinejoin="round"
@@ -283,20 +304,20 @@ const EngineeringOverlay = forwardRef<
               opacity: 0,
               visibility: "hidden",
             }}
-            className="rounded border border-neutral-800/90 bg-neutral-950/85 p-3.5 shadow-2xl backdrop-blur-md transition-shadow hover:border-neutral-700"
+            className="rounded border border-neutral-700/80 bg-neutral-950/90 p-3.5 shadow-2xl backdrop-blur-md"
           >
             <div className="mb-1.5 flex items-center justify-between">
               <span className="font-mono text-xs font-bold text-red-500">
                 {item.number}
               </span>
-              <span className="text-[10px] uppercase tracking-wider text-neutral-500">
+              <span className="text-[10px] font-medium uppercase tracking-wider text-neutral-400">
                 Pilar técnico
               </span>
             </div>
             <h3 className="text-sm font-bold tracking-tight text-white">
               {item.title}
             </h3>
-            <p className="mt-1 text-xs leading-relaxed text-neutral-300">
+            <p className="mt-1 text-xs leading-relaxed text-neutral-200">
               {item.description}
             </p>
           </div>

@@ -20,7 +20,7 @@ export default function ChapterEditorialLayout({
 }: ChapterEditorialLayoutProps) {
   if (layoutProfile === "compact_portrait") {
     return (
-      <div className="flex h-full w-full items-start overflow-visible px-5 pt-3 pb-5 sm:items-center sm:px-8 sm:py-6">
+      <div className="flex h-full w-full items-center overflow-visible px-5 py-4 sm:px-8 sm:py-6">
         <div className="mx-auto w-full max-w-xl">{children}</div>
       </div>
     );

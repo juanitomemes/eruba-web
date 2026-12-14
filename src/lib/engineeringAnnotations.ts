@@ -61,6 +61,15 @@ export interface DesktopCardLayout {
   hasValidConnector: boolean;
 }
 
+export interface MeasuredCardSize {
+  readonly width: number;
+  readonly height: number;
+}
+
+export type MeasuredCardDimensionsMap = Partial<
+  Record<AnnotationId, MeasuredCardSize>
+>;
+
 const findPillar = (id: AnnotationId): EditorialPillar => {
   const pillar = DRILLING_CONTENT.engineering.pillars.find((p) => p.id === id);
   if (!pillar) {
@@ -198,28 +207,59 @@ export function createDefaultProjectedMap(): ProjectedAnnotationsMap {
 
 /**
  * Computes deterministic, collision-free, viewport-clamped positions for desktop callouts.
- * - Prevents cards from overflowing viewport edges.
- * - Prevents cards from overlapping the left-hand narrative text.
- * - Enforces minimum vertical separation between cards in the same column (planning vs analysis, control vs supervision).
- * - Determines exact connector attachment coordinates at card edges.
- * - Provides graceful fallback positioning if 3D anchors are offscreen.
+ * - Consumes real ResizeObserver-measured card dimensions when available (falls back to defaults).
+ * - Reserves actual left-hand editorial column bounds + safe viewport margins.
+ * - Resolves BOTH within-column vertical collisions AND cross-column horizontal/AABB overlaps.
+ * - Attaches connectors to the exact measured visual edges of each card.
+ * - Preserves graceful fallback positioning when 3D anchors are offscreen.
  */
 export function computeDesktopAnnotationLayout(
   projectedCoords: ProjectedAnnotationsMap,
   viewportWidth: number,
-  viewportHeight: number
+  viewportHeight: number,
+  measuredCards?: MeasuredCardDimensionsMap,
+  reservedLeftPx?: number
 ): Record<AnnotationId, DesktopCardLayout> {
-  const minX = Math.max(24, Math.min(560, viewportWidth * 0.42));
-  const maxX = Math.max(minX + CARD_WIDTH, viewportWidth - CARD_WIDTH - 24);
-  const minY = 64;
-  const maxY = Math.max(minY + CARD_HEIGHT, viewportHeight - CARD_HEIGHT - 32);
+  const getSize = (id: AnnotationId): MeasuredCardSize => {
+    const m = measuredCards?.[id];
+    return {
+      width: m && m.width > 40 ? m.width : CARD_WIDTH,
+      height: m && m.height > 40 ? m.height : CARD_HEIGHT,
+    };
+  };
+
+  const sizes: Record<AnnotationId, MeasuredCardSize> = {
+    planning: getSize("planning"),
+    analysis: getSize("analysis"),
+    control: getSize("control"),
+    supervision: getSize("supervision"),
+  };
+
+  const safeEditorialBound =
+    typeof reservedLeftPx === "number" && reservedLeftPx > 0
+      ? Math.min(viewportWidth * 0.46, reservedLeftPx + 24)
+      : Math.max(24, Math.min(540, viewportWidth * 0.41));
+
+  const minX = Math.max(24, safeEditorialBound);
+  const minY = 72;
+  const maxRightEdge = Math.max(minX + CARD_WIDTH, viewportWidth - 24);
+  const maxBottomEdge = Math.max(minY + CARD_HEIGHT, viewportHeight - 28);
+
+  const clampCardX = (x: number, w: number) =>
+    Math.min(Math.max(minX, maxRightEdge - w), Math.max(minX, x));
+  const clampCardY = (y: number, h: number) =>
+    Math.min(Math.max(minY, maxBottomEdge - h), Math.max(minY, y));
 
   // Default fallback slots if 3D anchors are offscreen
+  const col2DefaultX = Math.max(
+    minX,
+    maxRightEdge - Math.max(sizes.control.width, sizes.supervision.width)
+  );
   const fallbackSlots: Record<AnnotationId, { x: number; y: number }> = {
-    planning: { x: minX + 20, y: minY + 30 },
-    analysis: { x: minX + 20, y: minY + CARD_HEIGHT + 50 },
-    control: { x: maxX - 20, y: minY + 60 },
-    supervision: { x: maxX - 20, y: minY + CARD_HEIGHT + 80 },
+    planning: { x: minX + 12, y: minY + 24 },
+    analysis: { x: minX + 12, y: minY + sizes.planning.height + 44 },
+    control: { x: col2DefaultX, y: minY + 48 },
+    supervision: { x: col2DefaultX, y: minY + sizes.control.height + 68 },
   };
 
   const rawPositions: Record<
@@ -235,51 +275,99 @@ export function computeDesktopAnnotationLayout(
   for (const annotation of ENGINEERING_ANNOTATIONS) {
     const id = annotation.id;
     const coords = projectedCoords[id];
+    const s = sizes[id];
     if (coords && coords.visible) {
       const placement = annotation.desktopPlacement;
       const targetX = coords.x + placement.xOffset;
       const targetY = coords.y + placement.yOffset;
       rawPositions[id] = {
-        x: Math.min(maxX, Math.max(minX, targetX)),
-        y: Math.min(maxY, Math.max(minY, targetY)),
+        x: clampCardX(targetX, s.width),
+        y: clampCardY(targetY, s.height),
         hasValidConnector: true,
       };
     } else {
       rawPositions[id] = {
-        x: fallbackSlots[id].x,
-        y: fallbackSlots[id].y,
+        x: clampCardX(fallbackSlots[id].x, s.width),
+        y: clampCardY(fallbackSlots[id].y, s.height),
         hasValidConnector: false,
       };
     }
   }
 
-  // Column 1 vertical separation: planning & analysis
-  const col1MinGap = CARD_HEIGHT + 16;
-  if (rawPositions.analysis.y < rawPositions.planning.y + col1MinGap) {
-    rawPositions.analysis.y = Math.min(
-      maxY,
-      rawPositions.planning.y + col1MinGap
+  // 1. Column 1 vertical separation (planning & analysis) using real measured heights
+  const col1Gap = sizes.planning.height + 16;
+  if (rawPositions.analysis.y < rawPositions.planning.y + col1Gap) {
+    rawPositions.analysis.y = clampCardY(
+      rawPositions.planning.y + col1Gap,
+      sizes.analysis.height
     );
-    if (rawPositions.analysis.y >= maxY) {
-      rawPositions.planning.y = Math.max(
-        minY,
-        rawPositions.analysis.y - col1MinGap
+    if (rawPositions.analysis.y - rawPositions.planning.y < col1Gap) {
+      rawPositions.planning.y = clampCardY(
+        rawPositions.analysis.y - col1Gap,
+        sizes.planning.height
       );
     }
   }
 
-  // Column 2 vertical separation: control & supervision
-  const col2MinGap = CARD_HEIGHT + 16;
-  if (rawPositions.supervision.y < rawPositions.control.y + col2MinGap) {
-    rawPositions.supervision.y = Math.min(
-      maxY,
-      rawPositions.control.y + col2MinGap
+  // 2. Column 2 vertical separation (control & supervision) using real measured heights
+  const col2Gap = sizes.control.height + 16;
+  if (rawPositions.supervision.y < rawPositions.control.y + col2Gap) {
+    rawPositions.supervision.y = clampCardY(
+      rawPositions.control.y + col2Gap,
+      sizes.supervision.height
     );
-    if (rawPositions.supervision.y >= maxY) {
-      rawPositions.control.y = Math.max(
-        minY,
-        rawPositions.supervision.y - col2MinGap
+    if (rawPositions.supervision.y - rawPositions.control.y < col2Gap) {
+      rawPositions.control.y = clampCardY(
+        rawPositions.supervision.y - col2Gap,
+        sizes.control.height
       );
+    }
+  }
+
+  // 3. Cross-column collision resolution (important on constrained 1024x768-1280x720 desktop)
+  const col1RightEdge = Math.max(
+    rawPositions.planning.x + sizes.planning.width,
+    rawPositions.analysis.x + sizes.analysis.width
+  );
+  const col2LeftEdge = Math.min(rawPositions.control.x, rawPositions.supervision.x);
+  const minHorizGap = 16;
+
+  if (col2LeftEdge < col1RightEdge + minHorizGap) {
+    const desiredCol2X = col1RightEdge + minHorizGap;
+    const maxCol2X = Math.max(
+      minX,
+      maxRightEdge - Math.max(sizes.control.width, sizes.supervision.width)
+    );
+
+    if (desiredCol2X <= maxCol2X) {
+      // Enough room to shift Column 2 cleanly to the right
+      rawPositions.control.x = clampCardX(
+        Math.max(rawPositions.control.x, desiredCol2X),
+        sizes.control.width
+      );
+      rawPositions.supervision.x = clampCardX(
+        Math.max(rawPositions.supervision.x, desiredCol2X),
+        sizes.supervision.width
+      );
+    } else {
+      // Constrained desktop width: push Column 1 left to minX and Column 2 right to maxCol2X
+      rawPositions.planning.x = minX;
+      rawPositions.analysis.x = minX;
+      rawPositions.control.x = maxCol2X;
+      rawPositions.supervision.x = maxCol2X;
+
+      // If columns STILL horizontally overlap (extremely narrow desktop), stagger vertically
+      const updatedCol1Right =
+        minX + Math.max(sizes.planning.width, sizes.analysis.width);
+      if (maxCol2X < updatedCol1Right + 10) {
+        const stackStartY =
+          rawPositions.analysis.y + sizes.analysis.height + 12;
+        rawPositions.control.y = clampCardY(stackStartY, sizes.control.height);
+        rawPositions.supervision.y = clampCardY(
+          rawPositions.control.y + sizes.control.height + 12,
+          sizes.supervision.height
+        );
+      }
     }
   }
 
@@ -291,23 +379,29 @@ export function computeDesktopAnnotationLayout(
   for (const annotation of ENGINEERING_ANNOTATIONS) {
     const id = annotation.id;
     const pos = rawPositions[id];
+    const s = sizes[id];
     const coords = projectedCoords[id];
 
-    // Determine connector attachment point at card edge
-    let attachX: number;
-    if (coords && coords.visible) {
-      attachX = pos.x > coords.x ? pos.x : pos.x + CARD_WIDTH;
-    } else {
-      attachX = pos.x;
+    // Attach connector to the outer edge facing the 3D anchor so lines never cross card text
+    let attachX = pos.x;
+    let hasValidConnector = pos.hasValidConnector;
+    if (coords && coords.visible && hasValidConnector) {
+      const cardCenterX = pos.x + s.width * 0.5;
+      if (coords.x >= pos.x && coords.x <= pos.x + s.width && coords.y >= pos.y && coords.y <= pos.y + s.height) {
+        // Anchor lies inside card bounds; hide invalid connector while keeping HTML card readable
+        hasValidConnector = false;
+      } else {
+        attachX = coords.x < cardCenterX ? pos.x : pos.x + s.width;
+      }
     }
-    const attachY = pos.y + CARD_ATTACH_Y_OFFSET;
+    const attachY = pos.y + Math.round(s.height * 0.34);
 
     result[id] = {
       cardX: Math.round(pos.x),
       cardY: Math.round(pos.y),
       attachX: Math.round(attachX),
       attachY: Math.round(attachY),
-      hasValidConnector: pos.hasValidConnector,
+      hasValidConnector,
     };
   }
 

@@ -82,10 +82,10 @@ export const LAYOUT_PROFILE_CONFIGS: Readonly<
     isCompactPortrait: true,
     isCompactLandscape: false,
     isDocument: false,
-    portraitSceneHeightCss: "38dvh",
+    portraitSceneHeightCss: "45dvh",
     allowSceneOverlays: true,
     useDesktopCallouts: false,
-    cameraMotionScale: 0.55,
+    cameraMotionScale: 0.68,
   },
   compact_landscape: {
     id: "compact_landscape",
@@ -166,13 +166,14 @@ export function resolveLayoutProfile(
 }
 
 /**
- * Adaptive portrait scene band height tuned to viewport height so small phones
- * preserve generous editorial space while taller tablets showcase more 3D stage.
+ * Adaptive portrait scene band height calibrated to give the 3D bit and cutaway
+ * stronger visual prominence while preserving comfortable centered editorial space
+ * below and eliminating excessive empty black void in brief chapters.
  */
 export function getPortraitSceneHeightCss(height: number): string {
-  if (!Number.isFinite(height)) return "38dvh";
-  if (height >= 960) return "42dvh"; // Tablet portrait (e.g. 768x1024)
-  if (height >= 860) return "40dvh"; // Large phones (e.g. 430x932)
-  if (height >= 810) return "38dvh"; // Standard phones (e.g. 390x844)
-  return "36dvh"; // Compact phones (e.g. 360x800)
+  if (!Number.isFinite(height)) return "45dvh";
+  if (height >= 960) return "48dvh"; // Tablet portrait (e.g. 768x1024)
+  if (height >= 860) return "46dvh"; // Large phones (e.g. 430x932)
+  if (height >= 810) return "45dvh"; // Standard phones (e.g. 390x844)
+  return "42dvh"; // Compact phones (e.g. 360x800)
 }

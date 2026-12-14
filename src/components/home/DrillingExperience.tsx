@@ -40,6 +40,7 @@ import {
 } from "@/lib/drillingTimeline";
 import {
   type ProjectedAnnotationsMap,
+  type ProjectedPoint2D,
   createDefaultProjectedMap,
 } from "@/lib/engineeringAnnotations";
 
@@ -98,10 +99,18 @@ export default function DrillingExperience() {
   const engineeringProgressRef = useRef(0);
   const engineeringOpacityRef = useRef(0);
   const servicesProgressRef = useRef(0);
+  const servicesOpacityRef = useRef(0);
   const aquiferProgressRef = useRef(0);
+  const lastGlobalProgressRef = useRef(0);
   const projectedCoordsRef = useRef<ProjectedAnnotationsMap>(
     createDefaultProjectedMap()
   );
+  const sceneSubjectCoordRef = useRef<ProjectedPoint2D>({
+    x: 0,
+    y: 0,
+    visible: false,
+  });
+  const reservedEditorialRightRef = useRef<number | undefined>(undefined);
 
   const engineeringChapterRef = useRef<EngineeringChapterHandle>(null);
   const overlayRef = useRef<EngineeringOverlayHandle>(null);
@@ -114,6 +123,7 @@ export default function DrillingExperience() {
   // Keep latest profile/layoutConfig accessible inside single ScrollTrigger without recreating it on resize
   const profileRef = useRef(profile);
   const layoutConfigRef = useRef(layoutConfig);
+  const prevTimelineHeightRef = useRef(config.timelineHeight);
   const triggerRef = useRef<ScrollTrigger | null>(null);
   const updateFnRef = useRef<((globalProgress: number) => void) | null>(null);
 
@@ -121,6 +131,60 @@ export default function DrillingExperience() {
     profileRef.current = profile;
     layoutConfigRef.current = layoutConfig;
   }, [profile, layoutConfig]);
+
+  // Measure actual desktop editorial safe right edge for EngineeringOverlay via ResizeObserver
+  useEffect(() => {
+    if (isStatic || !layoutConfig.useDesktopCallouts) {
+      reservedEditorialRightRef.current = undefined;
+      return;
+    }
+
+    const measureEditorialRight = () => {
+      const sceneEl = sceneRegionRef.current;
+      const engEl = engineeringRef.current;
+      if (!sceneEl || !engEl) return;
+      // Inner editorial column lives inside ChapterEditorialLayout > max-w-7xl > measureDiv
+      const measureEl = engEl.querySelector("h2")?.parentElement;
+      if (!measureEl) return;
+      const sceneRect = sceneEl.getBoundingClientRect();
+      const textRect = measureEl.getBoundingClientRect();
+      const rightOffset = textRect.right - sceneRect.left;
+      if (Number.isFinite(rightOffset) && rightOffset > 200) {
+        reservedEditorialRightRef.current = Math.round(rightOffset);
+      }
+    };
+
+    const rafId = window.requestAnimationFrame(measureEditorialRight);
+
+    if (typeof ResizeObserver !== "undefined" && sceneRegionRef.current) {
+      const obs = new ResizeObserver(measureEditorialRight);
+      obs.observe(sceneRegionRef.current);
+      return () => {
+        window.cancelAnimationFrame(rafId);
+        obs.disconnect();
+      };
+    }
+
+    window.addEventListener("resize", measureEditorialRight, { passive: true });
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.removeEventListener("resize", measureEditorialRight);
+    };
+  }, [isStatic, layoutConfig.useDesktopCallouts, layoutProfile]);
+
+  // Reconcile accessibility attributes when EngineeringOverlay mounts/unmounts across desktop/compact transitions
+  useEffect(() => {
+    if (isStatic) return;
+    const wrap = engineeringOverlayWrapRef.current;
+    if (!wrap) return;
+    if (activeChapterRef.current === "engineering") {
+      wrap.removeAttribute("aria-hidden");
+      wrap.removeAttribute("inert");
+    } else if (!wrap.contains(document.activeElement)) {
+      wrap.setAttribute("aria-hidden", "true");
+      wrap.setAttribute("inert", "");
+    }
+  }, [isStatic, layoutConfig.useDesktopCallouts]);
 
   // Main single ScrollTrigger lifecycle (mounts once while immersive)
   useEffect(() => {
@@ -212,6 +276,7 @@ export default function DrillingExperience() {
 
     const update = (globalProgress: number) => {
       const activeProfile = profileRef.current;
+      lastGlobalProgressRef.current = globalProgress;
 
       const legacyProgress = getLegacyProgress(globalProgress, activeProfile);
       progressRef.current = legacyProgress;
@@ -233,23 +298,26 @@ export default function DrillingExperience() {
 
       const visibility = getChapterVisibility(globalProgress, activeProfile);
       engineeringOpacityRef.current = visibility.engineeringOpacity;
+      servicesOpacityRef.current = visibility.servicesOpacity;
 
-      // Engineering desktop callouts & compact sequential pillars
+      // Engineering desktop callouts (with measured editorial bounds) & compact sequential pillars
       overlayRef.current?.update(
         engineeringProgress,
         projectedCoordsRef.current,
-        visibility.engineeringOpacity
+        visibility.engineeringOpacity,
+        reservedEditorialRightRef.current
       );
       engineeringChapterRef.current?.updateCompactPillars(
         engineeringProgress,
         visibility.engineeringOpacity
       );
 
-      // Services sequential card & decorative SVG overlay
+      // Services sequential card & model-aligned decorative SVG overlay
       servicesChapterRef.current?.update(servicesProgress);
       servicesVisualOverlayRef.current?.update(
         servicesProgress,
-        visibility.servicesOpacity
+        visibility.servicesOpacity,
+        sceneSubjectCoordRef.current
       );
 
       // Aquifer discrete desktop marker & cool atmospheric depth accent
@@ -374,25 +442,48 @@ export default function DrillingExperience() {
     };
   }, [isStatic]);
 
-  // Refresh ScrollTrigger cleanly when layoutProfile or timelineHeight changes without resetting progress
+  // Refresh ScrollTrigger cleanly when layoutProfile or timelineHeight changes while preserving narrative progress
   useEffect(() => {
     if (isStatic || !triggerRef.current) return;
+    const preservedProgress = lastGlobalProgressRef.current;
+    const heightChanged =
+      prevTimelineHeightRef.current !== config.timelineHeight;
+    prevTimelineHeightRef.current = config.timelineHeight;
+
     const rafId = window.requestAnimationFrame(() => {
       ScrollTrigger.refresh();
-      if (triggerRef.current && updateFnRef.current) {
-        updateFnRef.current(triggerRef.current.progress);
+      const trigger = triggerRef.current;
+      if (!trigger) return;
+
+      // Only reconcile scroll position when timeline height crossed a desktop/compact boundary
+      if (
+        heightChanged &&
+        preservedProgress > 0.02 &&
+        trigger.end > trigger.start
+      ) {
+        const targetScrollY = Math.round(
+          trigger.start + preservedProgress * (trigger.end - trigger.start)
+        );
+        window.scrollTo({ top: targetScrollY, behavior: "instant" });
+      }
+
+      if (updateFnRef.current) {
+        updateFnRef.current(trigger.progress);
       }
     });
     return () => window.cancelAnimationFrame(rafId);
   }, [isStatic, layoutProfile, config.timelineHeight]);
 
-  // Overflow safety observer for compact profiles (e.g. 200% browser zoom or large OS text scale)
+  // Overflow safety observer for compact profiles AND desktop_constrained (e.g. 200% zoom or large text)
   useEffect(() => {
-    if (isStatic || layoutConfig.isDesktopLayout) return;
+    if (isStatic || layoutProfile === "desktop_wide") return;
     const editorialEl = editorialRegionRef.current;
     if (!editorialEl) return;
 
+    let cancelled = false;
+
     const checkEditorialOverflow = () => {
+      if (cancelled) return;
       const availableHeight = editorialEl.clientHeight;
       if (availableHeight <= 0) return;
 
@@ -407,11 +498,11 @@ export default function DrillingExperience() {
 
       for (const ch of chapters) {
         if (!ch) continue;
-        // Measure inner content height against available editorial region height
         const contentBlock = ch.firstElementChild as HTMLElement | null;
+        // Tightened 8px tolerance prevents meaningful text clipping
         if (
           contentBlock &&
-          contentBlock.scrollHeight > availableHeight + 24
+          contentBlock.scrollHeight > availableHeight + 8
         ) {
           triggerOverflowFallback();
           return;
@@ -420,11 +511,25 @@ export default function DrillingExperience() {
     };
 
     const rafId = window.requestAnimationFrame(checkEditorialOverflow);
+    document.fonts?.ready.then(() => {
+      if (!cancelled) {
+        window.requestAnimationFrame(checkEditorialOverflow);
+      }
+    });
 
     if (typeof ResizeObserver !== "undefined") {
       const observer = new ResizeObserver(checkEditorialOverflow);
       observer.observe(editorialEl);
+      for (const ch of [
+        heroRef.current,
+        engineeringRef.current,
+        servicesRef.current,
+        aquiferRef.current,
+      ]) {
+        if (ch?.firstElementChild) observer.observe(ch.firstElementChild);
+      }
       return () => {
+        cancelled = true;
         window.cancelAnimationFrame(rafId);
         observer.disconnect();
       };
@@ -432,15 +537,11 @@ export default function DrillingExperience() {
 
     window.addEventListener("resize", checkEditorialOverflow, { passive: true });
     return () => {
+      cancelled = true;
       window.cancelAnimationFrame(rafId);
       window.removeEventListener("resize", checkEditorialOverflow);
     };
-  }, [
-    isStatic,
-    layoutProfile,
-    layoutConfig.isDesktopLayout,
-    triggerOverflowFallback,
-  ]);
+  }, [isStatic, layoutProfile, triggerOverflowFallback]);
 
   // Clean accessible document fallback (reduced motion, WebGL unavailable, manual, or layout constraints)
   if (isStatic) {
@@ -451,7 +552,13 @@ export default function DrillingExperience() {
     overlayRef.current?.update(
       engineeringProgressRef.current,
       projectedCoordsRef.current,
-      engineeringOpacityRef.current
+      engineeringOpacityRef.current,
+      reservedEditorialRightRef.current
+    );
+    servicesVisualOverlayRef.current?.update(
+      servicesProgressRef.current,
+      servicesOpacityRef.current,
+      sceneSubjectCoordRef.current
     );
   };
 
@@ -494,6 +601,7 @@ export default function DrillingExperience() {
               servicesProgressRef={servicesProgressRef}
               aquiferProgressRef={aquiferProgressRef}
               projectedCoordsRef={projectedCoordsRef}
+              sceneSubjectCoordRef={sceneSubjectCoordRef}
               onProjectionUpdate={handleProjectionUpdate}
               layoutProfile={layoutProfile}
               isCompact={isCompact}
@@ -524,7 +632,7 @@ export default function DrillingExperience() {
               />
             </div>
 
-            {/* Chapter 05 decorative technical SVG graphics bounded strictly to scene region */}
+            {/* Chapter 05 decorative technical SVG graphics aligned to projected 3D subject */}
             <ServicesVisualOverlay
               ref={servicesVisualOverlayRef}
               enabled={layoutConfig.allowSceneOverlays}

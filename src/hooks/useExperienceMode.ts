@@ -64,21 +64,21 @@ function subscribe(callback: () => void) {
 /**
  * Pure serialized snapshot string so useSyncExternalStore preserves referential
  * stability across identical frames without allocating probe canvases.
- * Format: "<capabilityProfile>|<layoutProfile>|<portraitSceneHeightCss>|<autoFallbackReason>"
+ * Format: "<capabilityProfile>|<layoutProfile>|<portraitSceneHeightCss>|<autoFallbackReason>|<width>|<height>"
  */
 function getSnapshotKey(): string {
   if (typeof window === "undefined") {
-    return "desktop|desktop_wide|100dvh|none";
+    return "desktop|desktop_wide|100dvh|none|1280|720";
   }
 
   // 1. Accessibility priority: check reduced motion first without GPU probing
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    return "static|document|0px|reduced_motion";
+    return "static|document|0px|reduced_motion|0|0";
   }
 
   // 2. Pure cached read: never allocate probe context inside getSnapshot
   if (isWebGLSupportProbed() && !checkWebGLSupport()) {
-    return "static|document|0px|webgl_unsupported";
+    return "static|document|0px|webgl_unsupported|0|0";
   }
 
   const { width, height } = readViewportDimensions();
@@ -87,7 +87,7 @@ function getSnapshotKey(): string {
   const layoutProfile = resolveLayoutProfile(width, height, capabilityProfile);
 
   if (layoutProfile === "document") {
-    return "static|document|0px|viewport_constraints";
+    return `static|document|0px|viewport_constraints|${width}|${height}`;
   }
 
   const sceneHeightCss =
@@ -95,19 +95,29 @@ function getSnapshotKey(): string {
       ? getPortraitSceneHeightCss(height)
       : "100dvh";
 
-  return `${capabilityProfile}|${layoutProfile}|${sceneHeightCss}|none`;
+  return `${capabilityProfile}|${layoutProfile}|${sceneHeightCss}|none|${width}|${height}`;
 }
 
 function getServerSnapshotKey(): string {
-  return "desktop|desktop_wide|100dvh|none";
+  return "desktop|desktop_wide|100dvh|none|1280|720";
 }
+
+interface OverflowSnapshot {
+  readonly width: number;
+  readonly height: number;
+}
+
+/**
+ * Minimum viewport growth required (in CSS px) before retrying immersive mode
+ * after a content overflow fallback, preventing oscillation from mobile browser chrome.
+ */
+const OVERFLOW_RETRY_MARGIN_PX = 72;
 
 export function useExperienceMode() {
   const [manualFallback, setManualFallback] = useState(false);
   const [webglErrorFallback, setWebglErrorFallback] = useState(false);
-  const [overflowFallbackKey, setOverflowFallbackKey] = useState<string | null>(
-    null
-  );
+  const [overflowAtDims, setOverflowAtDims] =
+    useState<OverflowSnapshot | null>(null);
 
   const snapshotKey = useSyncExternalStore(
     subscribe,
@@ -116,20 +126,25 @@ export function useExperienceMode() {
   );
 
   const parsed = useMemo(() => {
-    const [cap, layout, sceneHeightCss, autoReason] = snapshotKey.split("|");
+    const [cap, layout, sceneHeightCss, autoReason, wStr, hStr] =
+      snapshotKey.split("|");
     return {
       detectedProfile: cap as ExperienceProfile,
       detectedLayout: layout as LayoutProfile,
       portraitSceneHeightCss: sceneHeightCss,
       autoReason: autoReason as FallbackReason,
+      width: Number(wStr) || 0,
+      height: Number(hStr) || 0,
     };
   }, [snapshotKey]);
 
-  // Overflow fallback automatically resets if viewport layout changes to a larger profile
-  const isOverflowActive =
-    overflowFallbackKey !== null &&
-    overflowFallbackKey === snapshotKey &&
-    parsed.detectedLayout !== "desktop_wide";
+  // Require meaningful viewport space improvement before exiting overflow fallback
+  const hasMeaningfulGrowth =
+    overflowAtDims !== null &&
+    (parsed.width >= overflowAtDims.width + OVERFLOW_RETRY_MARGIN_PX ||
+      parsed.height >= overflowAtDims.height + OVERFLOW_RETRY_MARGIN_PX);
+
+  const isOverflowActive = overflowAtDims !== null && !hasMeaningfulGrowth;
 
   let fallbackReason: FallbackReason = parsed.autoReason;
   if (manualFallback) {
@@ -168,8 +183,11 @@ export function useExperienceMode() {
   }, []);
 
   const triggerOverflowFallback = useCallback(() => {
-    setOverflowFallbackKey(snapshotKey);
-  }, [snapshotKey]);
+    setOverflowAtDims({
+      width: parsed.width,
+      height: parsed.height,
+    });
+  }, [parsed.width, parsed.height]);
 
   return {
     profile,

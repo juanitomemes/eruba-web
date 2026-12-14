@@ -138,25 +138,26 @@ export function createAquiferTextures(): AquiferTextures | null {
         Math.sin((v + Math.sin(u * PI2 * 2) * 0.025) * PI2 * 12) * 0.45 +
         Math.sin((v + Math.cos(u * PI2 * 3) * 0.015) * PI2 * 26) * 0.25;
 
-      // Irregular pore pocket mask (sparse, small, embedded in solid rock)
-      const poreScore = poreNoise * 0.62 + finePore * 0.38 + bedding * 0.12;
-      const isPorePocket = Math.max(0, Math.min(1, (poreScore - 0.67) / 0.14));
-      const waterMark = isPorePocket * depthMask;
+      // Irregular pore pocket mask (embedded in solid rock, calibrated for clear visual legibility)
+      const poreScore = poreNoise * 0.58 + finePore * 0.42 + bedding * 0.16;
+      const isPorePocket = Math.max(0, Math.min(1, (poreScore - 0.6) / 0.13));
+      const beddingSeam = Math.max(0, Math.min(1, (bedding - 0.36) / 0.24)) * 0.48;
+      const waterMark = Math.min(1, Math.max(isPorePocket, beddingSeam)) * depthMask;
 
-      // 1. Mineral Albedo (neutral-cool modulation keeping rock solidly mineral)
+      // 1. Mineral Albedo (predominantly solid rock with cool saturated pore contrast)
       const baseLum =
-        224 + (macro - 0.5) * 34 + bedding * 14 + (grain - 0.5) * 16;
+        222 + (macro - 0.5) * 36 + bedding * 15 + (grain - 0.5) * 16;
       const r = Math.max(
         0,
-        Math.min(255, Math.round(baseLum - waterMark * 24))
+        Math.min(255, Math.round(baseLum - waterMark * 38))
       );
       const g = Math.max(
         0,
-        Math.min(255, Math.round(baseLum + waterMark * 8))
+        Math.min(255, Math.round(baseLum + waterMark * 12))
       );
       const b = Math.max(
         0,
-        Math.min(255, Math.round(baseLum + 6 + waterMark * 24))
+        Math.min(255, Math.round(baseLum + 8 + waterMark * 34))
       );
 
       aData[idx] = r;
@@ -167,10 +168,10 @@ export function createAquiferTextures(): AquiferTextures | null {
       // 2. Bump Map (recessed pore pockets + granular mineral relief)
       const bumpHeight =
         128 +
-        (macro - 0.5) * 60 +
-        bedding * 34 +
+        (macro - 0.5) * 64 +
+        bedding * 36 +
         (grain - 0.5) * 26 -
-        isPorePocket * 42;
+        isPorePocket * 48;
       const bH = Math.max(0, Math.min(255, Math.round(bumpHeight)));
 
       bData[idx] = bH;
@@ -178,12 +179,12 @@ export function createAquiferTextures(): AquiferTextures | null {
       bData[idx + 2] = bH;
       bData[idx + 3] = 255;
 
-      // 3. Conceptual Water-Bearing Pore Emissive Map (restrained cool slate-blue #83b7c7)
-      // Black everywhere outside pore pockets so only the embedded pores illuminate softly
-      const wIntensity = waterMark * (0.65 + 0.35 * finePore);
-      wData[idx] = Math.round(131 * wIntensity);
-      wData[idx + 1] = Math.round(183 * wIntensity);
-      wData[idx + 2] = Math.round(199 * wIntensity);
+      // 3. Conceptual Water-Bearing Pore Emissive Map (controlled cool slate-blue #83b7c7)
+      // Black everywhere outside pore pockets so solid mineral rock dominates visually
+      const wIntensity = waterMark * (0.72 + 0.28 * finePore);
+      wData[idx] = Math.round(138 * wIntensity);
+      wData[idx + 1] = Math.round(196 * wIntensity);
+      wData[idx + 2] = Math.round(214 * wIntensity);
       wData[idx + 3] = 255;
     }
   }
@@ -221,11 +222,11 @@ export function createAquiferTextures(): AquiferTextures | null {
 
 export const AQUIFER_MATERIAL_CONFIG = {
   dryRoughness: 0.92,
-  wetRoughness: 0.78,
-  metalness: 0.04,
-  bumpScale: 0.1,
-  waterAccentColor: "#83b7c7",
-  waterEmissiveIntensity: 0.68,
-  lineColor: "#7ea8b6",
-  lineOpacityFactor: 0.3,
+  wetRoughness: 0.72,
+  metalness: 0.05,
+  bumpScale: 0.11,
+  waterAccentColor: "#8ec8db",
+  waterEmissiveIntensity: 1.05,
+  lineColor: "#8ec4d4",
+  lineOpacityFactor: 0.42,
 } as const;

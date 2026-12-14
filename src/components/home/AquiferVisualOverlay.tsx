@@ -69,12 +69,14 @@ const AquiferVisualOverlay = forwardRef<
       }}
       className="pointer-events-none absolute right-10 bottom-14 flex items-center gap-3"
     >
-        <span className="h-2 w-2 rounded-full border border-[#83b7c7] bg-[#83b7c7]/40" />
-        <span className="h-px w-14 bg-[#83b7c7]/55" />
-        <span className="font-mono text-[11px] font-medium uppercase tracking-[0.22em] text-neutral-300">
-          Zona acuífera
-        </span>
-      </div>
+      <span className="flex h-3 w-3 items-center justify-center rounded-full border border-[#8ec8db]/85 bg-[#8ec8db]/20">
+        <span className="h-1.5 w-1.5 rounded-full bg-[#8ec8db]" />
+      </span>
+      <span className="h-[1.5px] w-16 bg-[#8ec8db]/80" />
+      <span className="rounded border border-[#8ec8db]/50 bg-neutral-950/90 px-3.5 py-1.5 font-mono text-xs font-semibold uppercase tracking-[0.2em] text-neutral-100 shadow-lg backdrop-blur-md">
+        Zona acuífera
+      </span>
+    </div>
     );
   }
 );

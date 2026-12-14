@@ -19,11 +19,11 @@ Para separar la capacidad gráfica GPU (`ExperienceProfile`: `desktop` | `compac
 | **`compact_landscape`** | `W < 1024px`, `W > H`, `W >= 680px`, `H >= 360px` | Mitad derecha dedicada (`0.96fr`) | Mitad izquierda dedicada (`1.04fr`) | Desactivados para proteger claridad en altura reducida |
 | **`document`** | `static` (reduced-motion, sin WebGL2, error GPU, manual), viewport muy corto (`H < 360px` / `667x375`) o desbordamiento editorial medido | Desmontada (0 `<Canvas>`) | Flujo documental completo (`StaticDrillingExperience`) | N/A |
 
-### Alturas Adaptativas de Escena en `compact_portrait`:
-- `H >= 960px` (p. ej. tablet `768x1024`): `42dvh`
-- `H >= 860px` (p. ej. móvil grande `430x932`): `40dvh`
-- `H >= 810px` (p. ej. móvil estándar `390x844`): `38dvh`
-- `H < 810px` (p. ej. móvil compacto `360x800`): `36dvh`
+### Alturas Adaptativas de Escena en `compact_portrait` (Calibradas en Sprint R.2):
+- `H >= 960px` (p. ej. tablet `768x1024`): `48dvh`
+- `H >= 860px` (p. ej. móvil grande `430x932`): `46dvh`
+- `H >= 810px` (p. ej. móvil estándar `390x844`): `45dvh`
+- `H < 810px` (p. ej. móvil compacto `360x800`): `42dvh`
 
 ---
 
@@ -80,6 +80,31 @@ flowchart TD
 
 ---
 
-## 7. Trabajo Visual Diferido a Sprint R.2
+## 7. Calibración Visual Multidispositivo (Sprint R.2)
 
-Los ajustes estrictamente visuales y de calibración fina (contraste de SVG de Servicios, alineación fina de gráficos de Servicios con el modelo, visibilidad de poros del Acuífero, tamaño de etiqueta `"Zona acuífera"`, uniformidad material del terreno y calibración fina de callouts flotantes en desktop) permanecen diferidos a **Sprint R.2**.
+### 7.1. Correcciones de Seguridad de Layout Residuales
+- **Eliminación de conflicto `sticky` + `relative`:** Se retiró `relative` de las clases del shell en `ImmersiveViewport.tsx` para asegurar que `position: sticky` sea determinista en todos los navegadores.
+- **Histeresis en recuperación de overflow (`useExperienceMode.ts`):** El fallback `content_overflow` exige ahora un crecimiento real del viewport (`>= 72px` en ancho o alto) antes de reintentar modo inmersivo, evitando oscilaciones provocadas por barras dinámicas móviles.
+- **Tolerancia estricta y cobertura `desktop_constrained`:** El `ResizeObserver` editorial utiliza tolerancia de `8px`, cubre `compact_portrait`, `compact_landscape` y `desktop_constrained`, y revalida tras `document.fonts.ready`.
+- **Preservación de progreso narrativo en resize:** Cuando un redimensionamiento cruza la frontera `720vh <-> 830vh`, `DrillingExperience` restaura proporcionalmente el desplazamiento lógico del capítulo activo tras `ScrollTrigger.refresh()`.
+- **Reconciliación en remontaje:** Al alternar `useDesktopCallouts`, los atributos `aria-hidden` e `inert` de `engineeringOverlayWrapRef` se sincronizan de inmediato con el capítulo activo.
+
+### 7.2. Balance Vertical Móvil y Cámara Compacta
+- Las alturas de banda escénica en `compact_portrait` se incrementaron de manera estable (`42dvh–48dvh`, sin redimensionar el `<Canvas>` por capítulo) y el bloque editorial inferior se centra verticalmente (`items-center`) para eliminar el espacio negro excesivo en capítulos breves (*Intro*, *Subsuelo*, *Acuífero*).
+- `SceneCamera.tsx` aproxima el encuadre Hero compacto (`z: 5.15 * heroComp`, `y: 0.45`) para dar protagonismo claro a la barrena y calibra el encuadre de Subsuelo/Acuífero (`z: 7.65 * sectionComp`, `cameraMotionScale: 0.68`) manteniendo la formación inferior reconocible.
+
+### 7.3. Callouts de Ingeniería, Gráficos de Servicios y Materialidad del Acuífero
+- **Ingeniería (`engineeringAnnotations.ts`, `EngineeringOverlay.tsx`):** `ResizeObserver` mide el ancho y alto reales de cada tarjeta y el límite derecho real del bloque editorial (`reservedEditorialRightRef`); `computeDesktopAnnotationLayout` resuelve colisiones verticales intra-columna y colisiones horizontales/AABB entre columnas, ocultando conectores inválidos cuando un anclaje cae dentro de la tarjeta.
+- **Servicios (`SceneAnnotationBridge.tsx`, `ServicesVisualOverlay.tsx`):** El bucle único de proyección proyecta el centro visual conceptual de la barrena (`[2.6, -0.45, 0]`) para centrar el SVG de Servicios directamente sobre el modelo en escritorio (acotado a la zona escénica derecha) con contraste de trazo moderadamente incrementado (`rgba(255,255,255,0.72)` y `#ef4444`).
+- **Acuífero (`aquiferMaterials.ts`, `AquiferVisualOverlay.tsx`):** Se aumentó de forma controlada la diferenciación tonal de los poros acuíferos (`#8ec8db`, `emissiveIntensity: 1.05`, rugosidad húmeda `0.72`, preservando roca mineral sólida predominante) y se convirtió `"Zona acuífera"` en una placa técnica sobria de alta legibilidad en escritorio. Se elevó el contraste de los disclaimers conceptuales a `text-neutral-400`.
+- **Material del terreno (`groundMaterials.ts`):** Al no contar con validación visual en navegador interactivo dentro de esta sesión, se preservó intacto el generador procedural aprobado sin reescrituras ciegas, documentando su revisión artística para Sprint R.3 / revisión visual directa.
+
+### 7.4. Política de Navegación Actual
+- `Navbar` permanece acoplado al encabezado del Hero y se desvanece al iniciar el descenso narrativo según el diseño existente. Los enlaces corporativos pendientes (`#proyectos`, `#equipo`, `#conocimiento`, `#contacto`) y el menú móvil completo pertenecen al bloque de secciones corporativas (Capítulos 07–12), fuera de este alcance.
+
+---
+
+## 8. Trabajo Pendiente para Sprint R.3 / Validación Visual
+
+- Validación visual física y en navegador real (build de producción) sobre los 10 viewports de la matriz.
+- Calibración artística directa de `groundMaterials.ts` si la inspección en pantalla real confirma uniformidad excesiva.

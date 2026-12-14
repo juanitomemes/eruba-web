@@ -67,8 +67,8 @@ export default function AquiferChapter({
       <p
         className={
           isLandscapeCompact
-            ? "mt-3 max-w-md text-[11px] leading-relaxed text-neutral-500"
-            : "mt-5 max-w-md text-xs leading-relaxed text-neutral-500 md:mt-7"
+            ? "mt-3 max-w-md text-[11px] leading-relaxed text-neutral-400"
+            : "mt-5 max-w-md text-xs leading-relaxed text-neutral-400 md:mt-7"
         }
       >
         {aquifer.disclaimer}
