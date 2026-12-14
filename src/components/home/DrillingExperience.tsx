@@ -253,6 +253,10 @@ export default function DrillingExperience() {
     const introFocusOut = handleFocusOut("intro", intro);
     const subsurfaceFocusOut = handleFocusOut("subsurface", subsurface);
     const engineeringFocusOut = handleFocusOut("engineering", engineering);
+    const engineeringOverlayEl = engineeringOverlayWrapRef.current;
+    const engineeringOverlayFocusOut = engineeringOverlayEl
+      ? handleFocusOut("engineering", engineeringOverlayEl)
+      : null;
     const servicesFocusOut = handleFocusOut("services", services);
     const aquiferFocusOut = handleFocusOut("aquifer", aquifer);
 
@@ -261,6 +265,12 @@ export default function DrillingExperience() {
     intro.addEventListener("focusout", introFocusOut);
     subsurface.addEventListener("focusout", subsurfaceFocusOut);
     engineering.addEventListener("focusout", engineeringFocusOut);
+    if (engineeringOverlayEl && engineeringOverlayFocusOut) {
+      engineeringOverlayEl.addEventListener(
+        "focusout",
+        engineeringOverlayFocusOut
+      );
+    }
     services.addEventListener("focusout", servicesFocusOut);
     aquifer.addEventListener("focusout", aquiferFocusOut);
 
@@ -437,6 +447,12 @@ export default function DrillingExperience() {
       intro.removeEventListener("focusout", introFocusOut);
       subsurface.removeEventListener("focusout", subsurfaceFocusOut);
       engineering.removeEventListener("focusout", engineeringFocusOut);
+      if (engineeringOverlayEl && engineeringOverlayFocusOut) {
+        engineeringOverlayEl.removeEventListener(
+          "focusout",
+          engineeringOverlayFocusOut
+        );
+      }
       services.removeEventListener("focusout", servicesFocusOut);
       aquifer.removeEventListener("focusout", aquiferFocusOut);
     };
@@ -465,6 +481,7 @@ export default function DrillingExperience() {
           trigger.start + preservedProgress * (trigger.end - trigger.start)
         );
         window.scrollTo({ top: targetScrollY, behavior: "instant" });
+        ScrollTrigger.update();
       }
 
       if (updateFnRef.current) {
@@ -499,11 +516,12 @@ export default function DrillingExperience() {
       for (const ch of chapters) {
         if (!ch) continue;
         const contentBlock = ch.firstElementChild as HTMLElement | null;
-        // Tightened 8px tolerance prevents meaningful text clipping
-        if (
-          contentBlock &&
-          contentBlock.scrollHeight > availableHeight + 8
-        ) {
+        const measuredHeight = Math.max(
+          ch.scrollHeight,
+          contentBlock ? contentBlock.scrollHeight : 0
+        );
+        // 2px subpixel rounding margin: prevents meaningful content clipping
+        if (measuredHeight > availableHeight + 2) {
           triggerOverflowFallback();
           return;
         }

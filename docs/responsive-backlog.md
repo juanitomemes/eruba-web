@@ -2,29 +2,34 @@
 
 **Proyecto:** Eru-BA Drilling Consulting  
 **Rama:** `feature/scroll-experience`  
-**Última actualización:** Sprint R.2 (`ERUBA-WEB-SR-02`)
+**Última actualización:** Sprint R.3 (`ERUBA-WEB-SR-03` — Cierre del bloque inmersivo)
 
 ---
 
-## 1. Estado de Hallazgos Estructurales y de Calibración (Sprints R.1 y R.2)
+## 1. Hallazgos Confirmados Resueltos en Código (Sprints R.1, R.2 y R.3)
 
-| Hallazgo | Tipo | Estado | Notas |
+| Hallazgo | Tipo | Estado | Evidencia |
 |---|---|---|---|
-| Canvas ocupando 100% del viewport sticky en móvil | Estructural | **Resuelto en código (R.1)** | Separado mediante `ImmersiveViewport.tsx`. Verificado en emulación móvil por usuario. |
-| Superposición principal de Hero y Subsuelo en móvil | Estructural / Visual | **Resuelto (R.1)** | Confirmado en video de emulación móvil del usuario. |
-| Conflicto de clases `sticky` + `relative` en `ImmersiveViewport` | Estructural | **Resuelto en código (R.2)** | Se eliminó `relative`; posicionamiento exclusivamente `sticky top-0`. |
-| Tolerancia de overflow `24px`, ausencia en `desktop_constrained` y posible oscilación | Estructural | **Resuelto en código (R.2)** | Tolerancia reducida a `8px`, cobertura extendida a `desktop_constrained`, revalidación tras `document.fonts.ready` e histéresis de crecimiento mínimo `72px`. |
-| Barrena Hero pequeña y espacio negro inferior excesivo en móvil | Visual / Encuadre | **Calibrado en código (R.2) — Pendiente revisión visual** | Banda escénica elevada a `42dvh–48dvh`, editorial centrado verticalmente y cámara Hero móvil aproximada (`z: 5.15 * heroComp`). |
-| Encuadre final del Acuífero en móvil | Visual / Encuadre | **Calibrado en código (R.2) — Pendiente revisión visual** | Escala de cámara compacta ajustada (`0.68x`) con mayor altura escénica superior. |
-| Dimensiones estimadas y colisiones entre columnas en callouts de Ingeniería | Estructural / Visual | **Resuelto en código (R.2) — Pendiente revisión visual** | `ResizeObserver` sobre tarjetas reales + límite derecho editorial medido + resolución de colisiones entre columnas. |
-| Contraste y desplazamiento de SVG de Servicios | Visual / Alineación | **Calibrado en código (R.2) — Pendiente revisión visual** | Alineado al centro 3D proyectado de la barrena vía `SceneAnnotationBridge` y contraste moderadamente elevado. |
-| Visibilidad de agua conceptual y etiqueta `"Zona acuífera"` | Visual / Material | **Calibrado en código (R.2) — Pendiente revisión visual** | Poros conceptuales `#8ec8db` más legibles dentro de roca sólida, placa técnica `"Zona acuífera"` reforzada y disclaimers elevados a `text-neutral-400`. |
-| Uniformidad material del terreno (`groundMaterials.ts`) | Artístico | **Diferido a revisión visual / R.3** | Conservado intacto para evitar reescritura ciega sin inspección en navegador real. |
+| Canvas superpuesto sobre texto en móvil | Estructural | **Resuelto** | `ImmersiveViewport.tsx` (confirmado en video móvil del usuario R.1/R.2). |
+| Superposición de Hero y Subsuelo en móvil | Estructural / Visual | **Resuelto** | Confirmado en video de emulación móvil del usuario (`19.70s`). |
+| Conflicto `sticky` + `relative` en shell inmersivo | Estructural | **Resuelto** | Eliminado en R.2 (`sticky top-0`). |
+| Tolerancia de overflow, cobertura `desktop_constrained` y oscilación | Estructural | **Resuelto en código (R.2/R.3)** | Tolerancia `2px`, revalidación tras `document.fonts.ready`, cobertura `desktop_constrained` e histéresis `72px`. |
+| Reconciliación `focusout` faltante en `engineeringOverlayWrapRef` | Accesibilidad | **Resuelto en código (R.3)** | Listener agregado y limpiado en `DrillingExperience.tsx`. |
+| Suspensión de render 3D al salir del bloque inmersivo | Ciclo de vida | **Resuelto en código (R.3)** | `IntersectionObserver` + `visibilitychange` en `DrillingScene.tsx` sin desmontar `<Canvas>`. |
+| Balance vertical móvil, barrena Hero y encuadre Acuífero | Visual | **Aprobado en videos del usuario (R.2)** | Dirección visual congelada para cierre del bloque inmersivo. |
+| Callouts de Ingeniería, contraste/alineación SVG de Servicios y agua conceptual del Acuífero | Visual / Estructural | **Aprobado en videos del usuario (R.2)** | Pruebas AABB cero colisiones en PASS; dirección visual congelada. |
 
 ---
 
-## 2. Trabajo Pendiente para Sprint R.3 / Validación Física
+## 2. Decisiones Artísticas Aceptadas (Congeladas)
 
-1. **Validación en navegador real y dispositivos físicos** sobre build de producción en los 10 viewports de la matriz (`1920x1080` a `667x375`) y zoom al 200%.
-2. **Evaluación visual directa de `groundMaterials.ts`:** Decidir con evidencia visual en pantalla si requiere variación granular adicional.
-3. **Secciones corporativas futuras (fuera de bloque inmersivo):** Destinos `#proyectos`, `#equipo`, `#conocimiento`, `#contacto` y cajón de navegación móvil completo.
+- **Materiales actuales del terreno (`src/lib/groundMaterials.ts`):** Aceptados y congelados sin reescrituras especulativas.
+- **Dirección visual de los 6 capítulos:** Congelada tras aprobación de videos desktop (`18.19s`) y emulación móvil (`19.70s`).
+
+---
+
+## 3. Pendientes Diferidos a Optimización Final del Sitio y Bloque Corporativo
+
+1. **Validación en dispositivos físicos y pruebas de navegador automatizadas:** Ejecutar matriz completa de 10 viewports, zoom 200%, pérdida de contexto WebGL simulada y métricas Core Web Vitals (LCP, CLS, tiempos de frame) una vez integrado el bloque corporativo completo.
+2. **Optimización integral post-corporativo:** Evaluar carga diferida de texturas procedurales del Acuífero si mediciones reales en dispositivos móviles de gama baja muestran impacto en LCP.
+3. **Secciones corporativas (Capítulos 07–12):** Implementar `#experiencia-real`, `#proyectos`, `#equipo`, `#seguridad`, `#conocimiento` y `#contacto`, activar `isDestinationReady: true` en el CTA del Acuífero y completar el menú móvil (`Navbar.tsx`).

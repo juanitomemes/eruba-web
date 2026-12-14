@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, Suspense, type RefObject, type MutableRefObject } from "react";
+import { useEffect, useRef, useState, Suspense, type RefObject, type MutableRefObject } from "react";
 import { Canvas, useThree } from "@react-three/fiber";
 import { Environment } from "@react-three/drei";
 import TriconeBit from "./TriconeBit";
@@ -77,13 +77,15 @@ export default function DrillingScene({
   isCompact = false,
   onWebGLError,
 }: DrillingSceneProps) {
-  const [isVisible, setIsVisible] = useState(() =>
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [isDocumentVisible, setIsDocumentVisible] = useState(() =>
     typeof document !== "undefined" ? !document.hidden : true
   );
+  const [isInViewport, setIsInViewport] = useState(true);
 
   useEffect(() => {
     const handleVisibility = () => {
-      setIsVisible(!document.hidden);
+      setIsDocumentVisible(!document.hidden);
     };
     document.addEventListener("visibilitychange", handleVisibility);
     return () => {
@@ -91,11 +93,41 @@ export default function DrillingScene({
     };
   }, []);
 
+  // Suspend R3F render loop when the sticky scene container scrolls completely offscreen
+  // (e.g., while reading subsequent corporate sections), resuming smoothly without unmounting Canvas.
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (entry) {
+          setIsInViewport(entry.isIntersecting);
+        }
+      },
+      {
+        root: null,
+        rootMargin: "120px 0px",
+        threshold: 0,
+      }
+    );
+
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  const isRenderActive = isDocumentVisible && isInViewport;
+
   return (
-    <div className="h-full w-full bg-neutral-950" aria-hidden="true">
+    <div
+      ref={containerRef}
+      className="h-full w-full bg-neutral-950"
+      aria-hidden="true"
+    >
       <SceneErrorBoundary onError={onWebGLError}>
         <Canvas
-          frameloop={isVisible ? "always" : "never"}
+          frameloop={isRenderActive ? "always" : "never"}
           camera={{
             position: [4, 2.2, 6],
             fov: 38,

@@ -104,7 +104,10 @@ flowchart TD
 
 ---
 
-## 8. Trabajo Pendiente para Sprint R.3 / Validación Visual
+## 8. Auditoría Funcional y Cierre del Bloque Inmersivo (Sprint R.3)
 
-- Validación visual física y en navegador real (build de producción) sobre los 10 viewports de la matriz.
-- Calibración artística directa de `groundMaterials.ts` si la inspección en pantalla real confirma uniformidad excesiva.
+- **Tolerancia de overflow ajustada a `2px`:** `DrillingExperience.tsx` mide `Math.max(ch.scrollHeight, contentBlock.scrollHeight)` contra `availableHeight + 2` para eliminar cualquier recorte de contenido esencial.
+- **Reconciliación `focusout` en `engineeringOverlayWrapRef`:** Se incorporó listener dedicado de `focusout` para asegurar limpieza de foco al salir del Capítulo 04 en desktop.
+- **Sincronización tras resize de altura de timeline:** Al cruzar la frontera `720vh <-> 830vh`, se ejecuta `ScrollTrigger.update()` inmediatamente después de `window.scrollTo` para mantener `trigger.progress` sincronizado con el desplazamiento restaurado.
+- **Suspensión offscreen del Canvas (`DrillingScene.tsx`):** `IntersectionObserver` (`rootMargin: "120px 0px"`) combinado con `document.visibilitychange` suspende el render loop cuando el usuario navega hacia las futuras secciones corporativas (07–12) sin desmontar el `<Canvas>` ni recrear el contexto WebGL.
+- **Línea base consolidada:** Ver `docs/immersive-experience-baseline.md` para el cierre completo del bloque inmersivo y guía de integración del Capítulo 07.
