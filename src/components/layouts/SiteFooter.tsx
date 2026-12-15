@@ -7,20 +7,20 @@ export default function SiteFooter() {
 
   return (
     <footer className="border-t border-neutral-800/80 bg-neutral-950 text-neutral-300">
-      <div className="mx-auto max-w-7xl px-5 py-10 sm:px-6 lg:px-10">
-        <div className="flex flex-col gap-8 md:flex-row md:items-center md:justify-between">
-          <div className="flex items-start gap-4">
+      <div className="mx-auto max-w-7xl px-5 py-9 sm:px-6 sm:py-10 lg:px-10">
+        <div className="flex flex-col gap-7 md:flex-row md:items-center md:justify-between">
+          <div className="flex items-center gap-4">
             <Link
               href="/"
-              aria-label={`${SITE_IDENTITY.shortName} - Inicio`}
-              className="shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2 focus-visible:ring-offset-neutral-950"
+              aria-label={`${SITE_IDENTITY.companyName} - Inicio`}
+              className="shrink-0 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2 focus-visible:ring-offset-neutral-950"
             >
               <Image
                 src={SITE_IDENTITY.logoSrc}
-                alt={SITE_IDENTITY.logoAlt}
-                width={40}
-                height={40}
-                className="h-auto w-[40px]"
+                alt=""
+                width={44}
+                height={44}
+                className="h-11 w-11 object-contain"
               />
             </Link>
             <div>
@@ -41,7 +41,7 @@ export default function SiteFooter() {
               <li key={item.id}>
                 <Link
                   href={item.href}
-                  className="text-sm text-neutral-300 transition hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2 focus-visible:ring-offset-neutral-950"
+                  className="inline-flex min-h-[36px] items-center text-sm text-neutral-300 transition hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2 focus-visible:ring-offset-neutral-950"
                 >
                   {item.label}
                 </Link>
@@ -50,8 +50,8 @@ export default function SiteFooter() {
           </ul>
         </div>
 
-        <div className="mt-8 border-t border-neutral-800/80 pt-6">
-          <p className="text-xs text-neutral-500">
+        <div className="mt-7 border-t border-neutral-800/80 pt-5">
+          <p className="text-xs text-neutral-400">
             © {currentYear} {SITE_IDENTITY.companyName}. Todos los derechos
             reservados.
           </p>

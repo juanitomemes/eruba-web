@@ -133,9 +133,46 @@ La automatización directa en Chrome no estuvo disponible (`DevToolsActivePort` 
 
 ---
 
-## 11. Trabajo Pendiente para Sprint S07-02
+## 11. Refinamiento Final y Cierre de Fase 07 (`ERUBA-WEB-S07-02`)
 
-- Calibración visual final de la navegación global sobre el bloque inmersivo (p. ej. estado compacto contextual y contraste fino en transiciones de capítulo).
-- Calibración visual avanzada del menú móvil.
-- Definición final de la composición del cierre de inicio y preparación de activación del CTA de *El acuífero* para Fase 10.
-- Auditoría interactiva completa en navegador y dispositivos físicos (consolidada en Fase 11).
+Tras la aprobación del Sprint `S07-01` (commit `1bb5fba` y verificación manual `7/7` del usuario), se ejecutó el refinamiento controlado de la navegación global en `ERUBA-WEB-S07-02`:
+
+### 11.1 Decisión Final de Encabezado
+- Se consolidó la estrategia de **encabezado global persistente** sin animación contextual ni `ScrollTrigger` adicional, evitando complejidad arquitectónica innecesaria y preservando intacta la composición inmersiva aprobada.
+- Alturas finales sin cambios: `64px` (`h-16`) en móvil/tablet y `96px` (`lg:h-24`) en escritorio, con soporte de `env(safe-area-inset-top)`, `env(safe-area-inset-left)` y `env(safe-area-inset-right)`.
+
+### 11.2 Visibilidad de Marca en Cabecera (`SiteHeader.tsx`)
+- Logotipo original (`public/images/Logotipo_Eru-BA.png`, `320×320`, proporción `1:1`) preservado sin recortes ni alteración cromática, escalado moderadamente a `48px` (`h-12 w-12`) en compacto y `52px` (`lg:h-[52px] lg:w-[52px]`) en escritorio.
+- Se incorporó un *wordmark* tipográfico sobrio separado del logotipo (`Eru-BA` / `Drilling Consulting`) visible a partir de `360px` (`hidden min-[360px]:flex flex-col`), oculto en anchos ultrarreducidos para proteger el espacio libre.
+- Accesibilidad sin anuncios duplicados: `<Link aria-label="Eru-BA Drilling Consulting - Inicio">` con `<Image alt="" />` y *wordmark* marcado con `aria-hidden="true"`.
+
+### 11.3 Jerarquía CTA de Contacto (`SiteHeader.tsx`)
+- `Contacto` permanece como `<Link href="/contacto">` real con acento permanente en rojo corporativo (`bg-red-600`, `hover:bg-red-700`, texto blanco de alto contraste) tanto en escritorio como en menú móvil.
+- En ruta activa (`/contacto`), mantiene `aria-current="page"` y distinción visual sutil (`bg-red-700 border-red-500 ring-1 ring-white/25`).
+- `/contacto` continúa marcada con `noindex` y sin formulario funcional hasta la Fase 10.
+
+### 11.4 Refinamiento del Menú Móvil (`SiteHeader.tsx`)
+- Conserva el patrón *disclosure* no modal (`aria-expanded`, `aria-controls="mobile-primary-navigation"`, `Escape` con restauración de foco y objetivos táctiles `>= 44px`).
+- Mejoras incorporadas:
+  - Cierre automático al cruzar al breakpoint de escritorio (`matchMedia("(min-width: 1024px)")`).
+  - Cierre garantizado al pulsar la ruta actual o el logotipo.
+  - Desbordamiento interno seguro para *landscape* corto (`844×390`, `667×375`) mediante `max-h-[calc(100dvh-4rem-env(safe-area-inset-top))] overflow-y-auto overscroll-contain` y márgenes *safe-area*.
+  - Separación visual nítida respecto a la escena 3D (`bg-neutral-950`, bordes superior/inferior y sombra).
+  - Menú cerrado completamente desmontado del DOM (no enfocable por teclado).
+
+### 11.5 Estrategia de Despeje de Cabecera y Ajustes de Pie de Página
+- **Despeje de cabecera:** Se verificó que `headerClearance = 96` en `DrillingExperience.tsx` y `pt-28` en `StaticDrillingExperience.tsx` coinciden exactamente con las alturas actuales de `SiteHeader` (`64px` / `96px`); no se realizaron cambios especulativos en el bloque inmersivo.
+- **Pie de página (`SiteFooter.tsx`):** Logotipo equilibrado a `44×44px` (`alt=""` bajo `aria-label` único), áreas táctiles mejoradas en enlaces (`min-h-[36px]`) y contraste reforzado del aviso de derechos reservados (`text-neutral-400` sobre `bg-neutral-950`), conservando diseño compacto y solo datos verificados.
+
+### 11.6 Validación de `S07-02`
+- `npm run lint` (vía `C:\nvm4w\nodejs\npm.cmd`): **PASS** (0 errores, 0 advertencias).
+- `tsc --noEmit`: **PASS** (código 0).
+- `next build` (Next.js 16.3.5 Turbopack): **PASS** (`/`, `/nosotros`, `/disciplinas`, `/contacto`, `/_not-found`).
+- `git diff --check`: **PASS** (código 0).
+- Servidor de producción (`next start`): HTTP `200` en las 4 rutas con `header=1`, `main=1`, `h1=1`, `primaryNav=1`, `footer=1`, `noindex` solo en rutas corporativas, `0` enlaces obsoletos y *wordmark* presente.
+- Integridad SHA-256 de los 4 activos protegidos: **SIN CAMBIOS**.
+- Validación interactiva automatizada en navegador: **`NOT_TESTED`** (Chrome remote debugging no disponible; requiere lista de verificación manual breve en los viewports objetivo).
+
+### 11.7 Estado de Cierre de Fase 07 y Preparación para Fase 08
+- **Estado de Fase 07:** Lista para cierre técnico pendiente de aprobación visual final del usuario.
+- **Preparación para Fase 08 (`/nosotros`):** Ruta independiente activa como *Server Component* con `CorporatePageShell`, metadatos propios, `noindex` temporal y cero dependencias de WebGL/`ScrollTrigger`, lista para recibir el contenido institucional validado.
