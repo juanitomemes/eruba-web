@@ -184,7 +184,7 @@ export const DRILLING_CONTENT: DrillingEditorialContent = {
       "Visualización conceptual. No representa una formación geológica ni un proyecto específico.",
     primaryCta: {
       label: "Hablemos de tu proyecto",
-      destination: "#contacto",
+      destination: "/contacto",
       isDestinationReady: false,
     },
   },

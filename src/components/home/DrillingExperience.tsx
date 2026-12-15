@@ -5,7 +5,6 @@ import dynamic from "next/dynamic";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 
-import Navbar from "@/components/layouts/Navbar";
 import ImmersiveViewport from "./ImmersiveViewport";
 import ChapterEditorialLayout from "./ChapterEditorialLayout";
 import Hero from "./Hero";
@@ -84,7 +83,6 @@ export default function DrillingExperience() {
   const sceneRegionRef = useRef<HTMLDivElement>(null);
   const editorialRegionRef = useRef<HTMLDivElement>(null);
 
-  const heroHeaderRef = useRef<HTMLDivElement>(null);
   const heroRef = useRef<HTMLDivElement>(null);
   const introRef = useRef<HTMLDivElement>(null);
   const conclusionRef = useRef<HTMLParagraphElement>(null);
@@ -191,7 +189,6 @@ export default function DrillingExperience() {
     if (isStatic) return;
 
     const section = sectionRef.current;
-    const heroHeader = heroHeaderRef.current;
     const hero = heroRef.current;
     const intro = introRef.current;
     const conclusion = conclusionRef.current;
@@ -201,7 +198,6 @@ export default function DrillingExperience() {
     const aquifer = aquiferRef.current;
     if (
       !section ||
-      !heroHeader ||
       !hero ||
       !intro ||
       !conclusion ||
@@ -227,7 +223,6 @@ export default function DrillingExperience() {
         }
       };
 
-      applyState(heroHeader, chapter === "hero");
       applyState(hero, chapter === "hero");
       applyState(intro, chapter === "intro");
       applyState(subsurface, chapter === "subsurface");
@@ -248,7 +243,6 @@ export default function DrillingExperience() {
         }
       };
 
-    const heroHeaderFocusOut = handleFocusOut("hero", heroHeader);
     const heroFocusOut = handleFocusOut("hero", hero);
     const introFocusOut = handleFocusOut("intro", intro);
     const subsurfaceFocusOut = handleFocusOut("subsurface", subsurface);
@@ -260,7 +254,6 @@ export default function DrillingExperience() {
     const servicesFocusOut = handleFocusOut("services", services);
     const aquiferFocusOut = handleFocusOut("aquifer", aquifer);
 
-    heroHeader.addEventListener("focusout", heroHeaderFocusOut);
     hero.addEventListener("focusout", heroFocusOut);
     intro.addEventListener("focusout", introFocusOut);
     subsurface.addEventListener("focusout", subsurfaceFocusOut);
@@ -352,10 +345,6 @@ export default function DrillingExperience() {
       if (Math.abs(visibility.heroOpacity - lastVisibility.hero) > 0.001) {
         lastVisibility.hero = visibility.heroOpacity;
         const heroPointer = visibility.heroOpacity > 0.5 ? "auto" : "none";
-        gsap.set(heroHeader, {
-          autoAlpha: visibility.heroOpacity,
-          pointerEvents: heroPointer,
-        });
         gsap.set(hero, {
           autoAlpha: visibility.heroOpacity,
           y: -18 * (1 - visibility.heroOpacity),
@@ -442,7 +431,6 @@ export default function DrillingExperience() {
       trigger.kill();
       triggerRef.current = null;
       updateFnRef.current = null;
-      heroHeader.removeEventListener("focusout", heroHeaderFocusOut);
       hero.removeEventListener("focusout", heroFocusOut);
       intro.removeEventListener("focusout", introFocusOut);
       subsurface.removeEventListener("focusout", subsurfaceFocusOut);
@@ -501,7 +489,8 @@ export default function DrillingExperience() {
 
     const checkEditorialOverflow = () => {
       if (cancelled) return;
-      const availableHeight = editorialEl.clientHeight;
+      const headerClearance = layoutConfigRef.current.isDesktopLayout ? 96 : 0;
+      const availableHeight = editorialEl.clientHeight - headerClearance;
       if (availableHeight <= 0) return;
 
       const chapters = [
@@ -603,14 +592,6 @@ export default function DrillingExperience() {
         layoutConfig={layoutConfig}
         sceneRegionRef={sceneRegionRef}
         editorialRegionRef={editorialRegionRef}
-        headerSlot={
-          <div
-            ref={heroHeaderRef}
-            className="pointer-events-auto absolute inset-x-0 top-0 z-30"
-          >
-            <Navbar />
-          </div>
-        }
         sceneSlot={
           hasMounted && !isStatic ? (
             <DrillingScene

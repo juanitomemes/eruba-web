@@ -1,3 +1,4 @@
+import Link from "next/link";
 import ChapterEditorialLayout from "./ChapterEditorialLayout";
 import { DRILLING_CONTENT } from "@/lib/drillingContent";
 import type { LayoutProfile } from "@/lib/experienceLayout";
@@ -55,12 +56,12 @@ export default function AquiferChapter({
 
       {aquifer.primaryCta.isDestinationReady && (
         <div className="pointer-events-auto mt-6">
-          <a
+          <Link
             href={aquifer.primaryCta.destination}
             className="inline-flex items-center justify-center bg-red-600 px-6 py-3.5 text-sm font-semibold text-white transition hover:bg-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2 focus-visible:ring-offset-neutral-950"
           >
             {aquifer.primaryCta.label}
-          </a>
+          </Link>
         </div>
       )}
 

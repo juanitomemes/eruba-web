@@ -1,0 +1,141 @@
+# Implementación de Fase 07 — Arquitectura Multipágina y Navegación Corporativa
+
+**Tarea:** `ERUBA-WEB-S07-01` (Revisión 2)  
+**Proyecto:** Eru-BA Drilling Consulting  
+**Versión:** V1.0  
+**Rama:** `feature/web-v1` (base preservada: `feature/scroll-experience`)  
+**Idioma:** `es-MX`
+
+---
+
+## 1. Alcance Aprobado V1.0
+
+Se ejecutó la transición controlada de una arquitectura de página única de 12 capítulos a una arquitectura multipágina de 4 rutas principales, documentada formalmente en [web-v1-scope.md](file:///c:/Users/coron/Documents/eruba-web/docs/web-v1-scope.md):
+
+- **`/` (Inicio):** Conserva intactos los 6 capítulos inmersivos aprobados (`01 Hero` a `06 El acuífero`) más su alternativa documental accesible (`StaticDrillingExperience`), cerrando con el pie de página global compacto (`SiteFooter`). No se añaden secciones corporativas largas debajo del *scrollytelling*.
+- **`/nosotros` (Nosotros):** Ruta corporativa independiente (*Server Component*), actualmente en desarrollo interno (`noindex`).
+- **`/disciplinas` (Disciplinas):** Ruta corporativa independiente (*Server Component*), actualmente en desarrollo interno (`noindex`).
+- **`/contacto` (Contacto):** Ruta corporativa independiente (*Server Component*), actualmente en desarrollo interno (`noindex`).
+
+---
+
+## 2. Arquitectura de Rutas y Layout Compartido
+
+| Archivo | Tipo | Responsabilidad |
+|---|---|---|
+| `src/app/layout.tsx` | Server Component | `lang="es-MX"`, fuentes `Geist` y `Geist_Mono`, metadatos base de inicio, montaje único global de `SiteHeader` y `SiteFooter`. |
+| `src/app/page.tsx` | Server Component | Landmark único `<main className="flex-1">` con `<DrillingExperience />`. |
+| `src/app/nosotros/page.tsx` | Server Component | Ruta `/nosotros` sobre `CorporatePageShell`, contenido honesto de desarrollo interno, `robots: { index: false, follow: false }`. |
+| `src/app/disciplinas/page.tsx` | Server Component | Ruta `/disciplinas` sobre `CorporatePageShell`, contenido honesto de desarrollo interno, `robots: { index: false, follow: false }`. |
+| `src/app/contacto/page.tsx` | Server Component | Ruta `/contacto` sobre `CorporatePageShell`, contenido honesto de desarrollo interno con ubicación/cobertura verificada, `robots: { index: false, follow: false }`. |
+| `src/components/layouts/CorporatePageShell.tsx` | Server Component | Contenedor semántico compartido (`<main>` único, `<h1>` único, ancho `max-w-7xl`, estética industrial rojo/blanco/negro) sin dependencias de WebGL ni `ScrollTrigger`. |
+
+---
+
+## 3. Configuración Centralizada de Navegación (`src/lib/siteNavigation.ts`)
+
+- Define los tipos explícitos `SiteRouteId`, `SiteRoutePath` y `SiteNavItem`.
+- Exporta `SITE_ROUTES`, `PRIMARY_NAVIGATION` (las 4 rutas oficiales: `Inicio`, `Nosotros`, `Disciplinas`, `Contacto`), `SITE_IDENTITY` (únicamente datos verificados) y el helper `isRouteActive(pathname, href)`.
+- Tanto `SiteHeader` como `SiteFooter` consumen `PRIMARY_NAVIGATION` y `SITE_IDENTITY` con `next/link`, eliminando literales duplicados y enlaces obsoletos (`#servicios`, `#experiencia`, `#proyectos`, `#equipo`, `#conocimiento`, `#contacto`).
+
+---
+
+## 4. Integración y Desacoplamiento de Encabezado (`SiteHeader.tsx` y `Navbar.tsx`)
+
+- `SiteHeader.tsx` (*Client Component* ligero) se monta **una sola vez** en `src/app/layout.tsx`.
+- `Navbar.tsx` se mantiene como reexportación de compatibilidad hacia `SiteHeader` sin duplicar código.
+- Se eliminó `<Navbar />` y `heroHeaderRef` de `DrillingExperience.tsx` y `<Navbar />` de `StaticDrillingExperience.tsx`; `headerSlot` en `ImmersiveViewport.tsx` quedó opcional.
+- **Comportamiento en `/`:** `fixed inset-x-0 top-0 z-50` con degradado superior sutil (`bg-gradient-to-b from-neutral-950/85 via-neutral-950/35 to-transparent`) para interferencia visual mínima, sin depender de `ScrollTrigger`, sin quedar dentro de contenedores `aria-hidden`/`inert` y sin introducir actualizaciones de estado React por frame de scroll.
+- **Comportamiento en rutas corporativas:** `sticky top-0 z-50` con borde inferior sutil y fondo sólido translúcido (`bg-neutral-950/95 backdrop-blur-sm`).
+- **Ajuste de seguridad de contenido (`DrillingExperience.tsx`):** `checkEditorialOverflow` descuenta `96px` de despeje del encabezado en perfiles de escritorio (`isDesktopLayout`) para evitar colisiones con la barra global en alturas restringidas.
+- **Indicación accesible de ruta activa:** `aria-current="page"` y estilo diferenciado en escritorio y móvil.
+
+---
+
+## 5. Navegación Móvil Accesible (Nivel Base S07-01)
+
+- Se eliminó el botón hamburguesa no funcional previo.
+- Implementación ligera tipo *disclosure* no modal sin dependencias externas ni bloqueo de scroll:
+  - Botón `h-11 w-11` (`44x44px`) con `aria-expanded`, `aria-controls="mobile-primary-navigation"` y `aria-label` dinámico.
+  - Expone las 4 rutas (`Inicio`, `Nosotros`, `Disciplinas`, `Contacto`) con áreas táctiles `min-h-[44px]` e indicación visual/accesible de ruta activa.
+  - Soporte de teclado: `Escape` cierra el menú y devuelve el foco al botón disparador; foco visible preservado.
+  - Cierre automático al navegar de ruta (mediante estado vinculado a `pathname`, sin efectos redundantes) y al pulsar cualquier enlace.
+  - Un único landmark `<nav aria-label="Navegación principal">` en todo el documento.
+
+---
+
+## 6. Pie de Página Global (`SiteFooter.tsx`)
+
+- *Server Component* compacto montado en `src/app/layout.tsx`.
+- Incluye exclusivamente información verificada: logotipo original de Eru-BA, nombre corporativo (`Eru-BA Drilling Consulting`), ubicación (`Querétaro, México`), cobertura (`Cobertura en la República Mexicana`), enlaces principales de `PRIMARY_NAVIGATION` y aviso de derechos reservados.
+- En `/` aparece de forma natural al término de `DrillingExperience` (o `StaticDrillingExperience`) sin secciones corporativas extensas intermedias.
+
+---
+
+## 7. Migración de Enlaces en Inicio y Política de CTA
+
+- **`Hero.tsx` y `StaticDrillingExperience.tsx`:**
+  - `#experiencia` → `<Link href="/nosotros">` (*Conocer Eru-BA*).
+  - `#contacto` → `<Link href="/contacto">` (*Hablemos de un proyecto*).
+- **`drillingContent.ts`, `AquiferChapter.tsx` y `StaticDrillingExperience.tsx`:**
+  - `aquifer.primaryCta.destination` actualizado de `"#contacto"` a `"/contacto"` usando `<Link>`.
+  - `isDestinationReady` permanece en `false` por política explícita: el CTA *"Hablemos de tu proyecto"* del Capítulo 06 solo se activará cuando `/contacto` cuente con un canal de contacto funcional (Fase 10) o en calibración aprobada de `S07-02`.
+- **Servicios:** Permanecen dentro de la narrativa de `/` (Capítulo 05) sin ruta separada y sin mapearse a `/disciplinas`.
+
+---
+
+## 8. Aislamiento de Rutas Inmersivas y Ciclo de Vida de Escena
+
+- `DrillingExperience` y el import dinámico de `DrillingScene` (`ssr: false`) existen únicamente bajo `src/app/page.tsx`.
+- Las rutas corporativas (`/nosotros`, `/disciplinas`, `/contacto`) no importan `DrillingExperience`, `DrillingScene`, `gsap/ScrollTrigger` ni `@react-three/fiber`.
+- Al desmontarse `/` por navegación a una ruta corporativa:
+  - `DrillingExperience` ejecuta `trigger.kill()`, limpia `ResizeObserver` y listeners `focusout`/`resize`.
+  - `DrillingScene` desmonta `<Canvas>`, limpia `visibilitychange`, `IntersectionObserver` y `webglcontextlost`.
+  - `TriconeBit`, `Ground` y `AquiferFormation` ejecutan `dispose()` sobre sus materiales, geometrías procedurales y `CanvasTexture` propios, preservando la caché del cargador donde corresponde.
+- La suspensión fuera de pantalla (`frameloop="never"` vía `IntersectionObserver` con `rootMargin: "120px 0px"`) se preserva intacta cuando el usuario llega al pie de página de `/`.
+
+---
+
+## 9. Política de Indexación Temporal (SEO Base)
+
+- `/`: preserva exactamente el `<title>` y `<meta name="description">` corporativos aprobados.
+- `/nosotros`, `/disciplinas`, `/contacto`: poseen títulos y descripciones específicas de ruta y `robots: { index: false, follow: false }` durante el desarrollo interno.
+- No se inventaron dominios canónicos, sitemaps, imágenes Open Graph ni datos estructurados (diferidos a Fase 11).
+
+---
+
+## 10. Resultados Reales de Validación
+
+### Verificaciones Ejecutadas (PASS)
+- **ESLint (`npm run lint` vía `C:\nvm4w\nodejs\npm.cmd`):** PASS (0 errores, 0 advertencias).
+- **TypeScript (`tsc --noEmit`):** PASS (código 0).
+- **Build de Producción (`next build` — Next.js 16.3.5 Turbopack):** PASS; prerender estático de `/`, `/nosotros`, `/disciplinas`, `/contacto` y `/_not-found`.
+- **Integridad de Diff (`git diff --check`):** PASS (código 0).
+- **Matriz de Rutas HTTP y Estructura SSR (servidor `next start` local):**
+  - `/`: HTTP `200`, `1 main`, `1 h1`, `1 nav principal`, `1 footer`, `lang="es-MX"`, sin `noindex`, sin enlaces obsoletos.
+  - `/nosotros`: HTTP `200`, `1 main`, `1 h1`, `1 nav principal`, `1 footer`, `lang="es-MX"`, `noindex, nofollow`, sin enlaces obsoletos, `0` referencias a escena inmersiva en los `8` *chunks* JS servidos.
+  - `/disciplinas`: HTTP `200`, `1 main`, `1 h1`, `1 nav principal`, `1 footer`, `lang="es-MX"`, `noindex, nofollow`, sin enlaces obsoletos, `0` referencias a escena inmersiva en los `8` *chunks* JS servidos.
+  - `/contacto`: HTTP `200`, `1 main`, `1 h1`, `1 nav principal`, `1 footer`, `lang="es-MX"`, `noindex, nofollow`, sin enlaces obsoletos, `0` referencias a escena inmersiva en los `8` *chunks* JS servidos.
+- **Integridad SHA-256 de Activos Protegidos:**
+  - `public/models/tricone-bit.glb`: `8791C48DA4E09F57476029B3B63A0BFCF449B19596F6E9AE2D73FC87EE8218AE` (sin cambios)
+  - `public/models/tricone-bit.optimized.glb`: `6B800A3644F801B48FD53FA896C33988299946D7C309C0C70109A005DE73FBCD` (sin cambios)
+  - `public/environments/studio.hdr`: `29267A4AA8C10DE26CAE758E4E3C4DAADDE88673798666AD657724BAB7224A35` (sin cambios)
+  - `public/images/Logotipo_Eru-BA.png`: `9ECA8AC72816C9401881C29A1FBBBC16C77DF6BC45EB1A7BB2C21D90F7A60625` (sin cambios)
+- **Dependencias:** `package.json` y `package-lock.json` sin modificaciones (`0` nuevas dependencias).
+
+### Pruebas Interactivas en Navegador (`NOT_TESTED`)
+La automatización directa en Chrome no estuvo disponible (`DevToolsActivePort` ausente). Se requiere verificación manual breve sobre `npm run build && npm run start` (o `next dev`):
+1. Entrar directamente a `/nosotros`, `/disciplinas` y `/contacto` en DevTools Network y confirmar `0` solicitudes a `.glb`/`.hdr` y `0` elementos `<canvas>`.
+2. Navegar entre las 4 rutas, refrescar cada ruta directamente y probar botones Atrás/Adelante del navegador.
+3. En `390x844` y `844x390`, abrir/cerrar menú móvil con clic y tecla `Escape`, y confirmar cierre automático al seleccionar una ruta.
+4. En `1920x1080`, `1280x720`, `1024x768`, `768x1024`, `390x844` y `844x390`, completar scroll inmersivo ida/vuelta, salir de `/` durante Ingeniería y Acuífero, regresar a `/` y comprobar que no se duplican contextos WebGL ni hay solapamiento crítico con el encabezado.
+5. Verificar modo `prefers-reduced-motion` y botón de lectura estática accesible.
+
+---
+
+## 11. Trabajo Pendiente para Sprint S07-02
+
+- Calibración visual final de la navegación global sobre el bloque inmersivo (p. ej. estado compacto contextual y contraste fino en transiciones de capítulo).
+- Calibración visual avanzada del menú móvil.
+- Definición final de la composición del cierre de inicio y preparación de activación del CTA de *El acuífero* para Fase 10.
+- Auditoría interactiva completa en navegador y dispositivos físicos (consolidada en Fase 11).

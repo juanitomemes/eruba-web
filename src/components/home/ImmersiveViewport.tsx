@@ -5,7 +5,7 @@ import type { LayoutProfileConfig } from "@/lib/experienceLayout";
 
 interface ImmersiveViewportProps {
   layoutConfig: LayoutProfileConfig;
-  headerSlot: ReactNode;
+  headerSlot?: ReactNode;
   sceneSlot: ReactNode;
   sceneOverlaySlot?: ReactNode;
   editorialSlot: ReactNode;
@@ -59,7 +59,7 @@ export default function ImmersiveViewport({
 
   return (
     <div className={shellClassName}>
-      {/* Top corporate header overlay (fades cleanly with Hero) */}
+      {/* Optional header slot (global navigation is owned by SiteHeader in RootLayout) */}
       {headerSlot}
 
       {/* Persistent 3D visual region: single Canvas + scene-aligned decorative overlays */}

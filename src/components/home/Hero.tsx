@@ -1,3 +1,4 @@
+import Link from "next/link";
 import ChapterEditorialLayout from "./ChapterEditorialLayout";
 import { DRILLING_CONTENT } from "@/lib/drillingContent";
 import type { LayoutProfile } from "@/lib/experienceLayout";
@@ -8,8 +9,8 @@ interface HeroProps {
 
 /**
  * Chapter 01: Hero
- * Renders inside the shared ImmersiveViewport editorial region; Navbar is owned by
- * ImmersiveViewport's headerSlot so Hero text never overlaps the 3D bit on mobile.
+ * Renders inside the shared ImmersiveViewport editorial region; global navigation
+ * is mounted independently by SiteHeader in RootLayout.
  */
 export default function Hero({ layoutProfile = "desktop_wide" }: HeroProps) {
   const { hero } = DRILLING_CONTENT;
@@ -68,8 +69,8 @@ export default function Hero({ layoutProfile = "desktop_wide" }: HeroProps) {
                 : "mt-5 flex flex-col gap-2.5 sm:mt-8 sm:flex-row sm:items-center sm:gap-3.5"
             }
           >
-            <a
-              href="#experiencia"
+            <Link
+              href="/nosotros"
               className={
                 isLandscapeCompact
                   ? "inline-flex items-center justify-center bg-red-600 px-4 py-2 text-xs font-semibold transition hover:bg-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2 focus-visible:ring-offset-neutral-950"
@@ -77,9 +78,9 @@ export default function Hero({ layoutProfile = "desktop_wide" }: HeroProps) {
               }
             >
               {hero.ctaPrimary}
-            </a>
-            <a
-              href="#contacto"
+            </Link>
+            <Link
+              href="/contacto"
               className={
                 isLandscapeCompact
                   ? "inline-flex items-center justify-center border border-white/30 px-4 py-2 text-xs font-semibold transition hover:border-white hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-neutral-950"
@@ -87,7 +88,7 @@ export default function Hero({ layoutProfile = "desktop_wide" }: HeroProps) {
               }
             >
               {hero.ctaSecondary}
-            </a>
+            </Link>
           </div>
         </div>
       </ChapterEditorialLayout>

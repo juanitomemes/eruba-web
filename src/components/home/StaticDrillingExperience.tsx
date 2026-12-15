@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import Navbar from "@/components/layouts/Navbar";
+import Link from "next/link";
 import { DRILLING_CONTENT } from "@/lib/drillingContent";
 
 interface StaticDrillingExperienceProps {
@@ -31,14 +31,11 @@ export default function StaticDrillingExperience({
 
   return (
     <div className="relative min-h-screen bg-neutral-950 text-white selection:bg-red-600 selection:text-white">
-      {/* Top corporate navigation */}
-      <Navbar />
-
       <div className="relative">
         {/* Chapter 01: Hero */}
         <section
           aria-labelledby="hero-heading"
-          className="relative flex min-h-[90vh] items-center px-6 pt-28 pb-16 lg:px-10 lg:pt-0"
+          className="relative flex min-h-[90vh] items-center px-6 pt-28 pb-16 lg:px-10 lg:pt-28"
         >
           <div className="mx-auto w-full max-w-7xl">
             <div className="max-w-3xl">
@@ -64,18 +61,18 @@ export default function StaticDrillingExperience({
               </p>
 
               <div className="mt-8 flex flex-col gap-4 sm:flex-row sm:items-center">
-                <a
-                  href="#experiencia"
+                <Link
+                  href="/nosotros"
                   className="inline-flex items-center justify-center bg-red-600 px-6 py-3.5 text-sm font-semibold text-white transition hover:bg-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2 focus-visible:ring-offset-neutral-950"
                 >
                   {hero.ctaPrimary}
-                </a>
-                <a
-                  href="#contacto"
+                </Link>
+                <Link
+                  href="/contacto"
                   className="inline-flex items-center justify-center border border-white/30 px-6 py-3.5 text-sm font-semibold text-white transition hover:border-white hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-neutral-950"
                 >
                   {hero.ctaSecondary}
-                </a>
+                </Link>
               </div>
             </div>
           </div>
@@ -271,12 +268,12 @@ export default function StaticDrillingExperience({
 
               {aquifer.primaryCta.isDestinationReady && (
                 <div className="mt-8">
-                  <a
+                  <Link
                     href={aquifer.primaryCta.destination}
                     className="inline-flex items-center justify-center bg-red-600 px-6 py-3.5 text-sm font-semibold text-white transition hover:bg-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2 focus-visible:ring-offset-neutral-950"
                   >
                     {aquifer.primaryCta.label}
-                  </a>
+                  </Link>
                 </div>
               )}
 
